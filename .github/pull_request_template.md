@@ -1,17 +1,27 @@
-## Problem and resulting behavior
+## What does this PR do?
 
-<!-- Describe the user-visible trigger and change. Include an example when useful. -->
+<!-- A brief description of the change. Link to a related issue if applicable: Fixes #123 -->
 
-## Reproduction or fixture
+## How to test
 
-<!-- Link the issue and a minimal fixture/test. State fixture provenance if not synthetic. -->
+<!-- Steps for reviewers to verify this change works -->
 
-## Validation
+1. 
+2. 
+3. 
 
-<!-- List commands/results, relevant browsers/devices, and failures/skips/untested scope.
-     For docs-only work, report link/diff checks. Do not imply a focused run is full CI. -->
+## Screenshots / screen recording
 
-## Compatibility and remaining work
+<!--
+🎥 Screen recordings are strongly encouraged for any visual or interactive change.
+Even a quick 15-second clip helps reviewers understand the change far better than screenshots alone.
 
-<!-- Note applicable save/reload, Undo/Redo, export/package preservation,
-     migration, performance or release implications. Delete if not applicable. -->
+Drag and drop a video or paste a link here.
+-->
+
+## Checklist
+
+- [ ] I've tested this locally with `bun dev`
+- [ ] My code follows the existing code style (run `bun check` to verify)
+- [ ] I've updated relevant documentation (if applicable)
+- [ ] This PR targets the `main` branch
