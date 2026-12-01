@@ -1,5 +1,9 @@
 # iPhone → web geometry handoff, version 1
 
+SpaceForge design briefs are web-project metadata and are not currently part of the RoomPlan
+interchange contract. They remain in the optional `designRequirements` field of the web project
+inside a native project package; exporting RoomPlan JSON does not transfer the brief.
+
 The iPhone app's **Export Editable Plan (JSON)** and **Open in OpenPlan3D** use the
 same geometry payload. Local JSON exchange needs no Firebase upload. Import it
 using the web toolbar's **Export → Import JSON** or **Build → Import RoomPlan**.

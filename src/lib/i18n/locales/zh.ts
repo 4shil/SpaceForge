@@ -1,4 +1,7 @@
+import { en } from './en';
+
 export const zh = {
+  ...en,
   "settings.title": "设置",
   "settings.close": "关闭设置",
   "settings.tabProject": "项目",

@@ -280,6 +280,7 @@ export interface InterchangeState {
 }
 
 export interface Project {
+  designRequirements?: import('./designRequirements').DesignRequirements;
   customModels?: CustomModelDef[];
   attachmentNames?: Record<string, string>;
   projectPackage?: ProjectPackageState;

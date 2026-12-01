@@ -15,7 +15,7 @@
 - [x] Run audit/catalog checks and direct npm audit; local Windows npm/catalog wrappers differ from
   the passing Linux CI checks.
 - [x] Review diff, commit and push phase branch; create PR #1 against `main`.
-- [ ] Monitor browser/benchmark CI and merge through the PR when required checks pass.
+- [x] Monitor browser/benchmark CI and merge through PRs #1 and #2.
 
 ## Environment findings
 
@@ -70,6 +70,31 @@ baseline failures, not SpaceForge regressions. One preliminary browser attempt f
 because Chromium was absent; after installing Playwright's pinned Chromium with required profile
 access, the selected browser run passed. A second focused run passed 2/2 room/opening specs.
 
-PR #1 workflow run `46715444342`: build job passed dependency install, catalog, audit, type,
-unit and production build steps; desktop and phone-viewport benchmark jobs also passed. Browser
-matrix jobs are still running; merge remains pending.
+PRs #1 and #2 are merged. Phase 0 workflow checks passed; see the PRs for the full CI record.
+
+## Phase 1 — Workspace
+
+- [x] Added SpaceForge identity, dashboard project search/sorting, and guided local design-brief capture.
+- [x] Added optional validated `designRequirements` metadata and format documentation while preserving
+  unknown project data and the existing editor workflow.
+- [x] Added a workspace panel with actual project/selection/history context, wall-length measurement,
+  and explicit unavailable states for unimplemented AI, analysis, and alternatives.
+- [x] Added focused schema/round-trip unit tests and a Chromium end-to-end flow covering responsive
+  dashboard viewports, brief save/open, editor context and project search.
+- [x] Fixed a browser-discovered wizard bug caused by numeric bindings producing numbers instead of
+  strings; focused browser flow now passes.
+
+Validation on Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed, 0 Svelte diagnostics; pre-existing SvelteKit alias/tsconfig notices.
+- `npm.cmd test -- tests/design-requirements.test.ts` — passed, 4/4.
+- `NODE_ENV=production npm.cmd run build` — passed after the wizard fix; existing configuration
+  notices and bundle-size warnings remain.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
+  passed, 1/1 after rebuilding. Covers local brief save/open and dashboard/editor flows.
+- Full unit suite — 2,089 passed, 2 failed in pre-existing upstream `tests/skill-examples.test.ts`
+  checks for `SKILL.md`; same baseline failures documented above.
+- No live AI provider calls were made; provider credentials/spending approval are not available.
+
+Phase 1 remains uncommitted on `phase/01-ai-workspace`. Phase 2 must add a server-only provider
+boundary, validated bounded context and mocked provider tests before any live provider verification.

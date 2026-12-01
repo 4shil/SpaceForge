@@ -1,4 +1,21 @@
-# openplan3d
+# SpaceForge
+
+SpaceForge is an AI-native architectural design studio being built on the editable 2D/3D
+OpenPlan3D floor-plan editor. The original editor remains intact and usable; AI interpretation,
+layout generation and visual review are being delivered in later phases and are not represented as
+available until connected and verified.
+
+**Upstream:** [OpenPlan3D](https://github.com/laanlabs/openPlan3D), licensed under MIT.
+SpaceForge retains the upstream license, project format compatibility and attribution.
+
+## Run locally
+
+Use Node 24 as declared in `.nvmrc`, then run `npm ci`, `npm run dev`, `npm run check`,
+`npm test`, and `NODE_ENV=production npm run build`.
+
+---
+
+## OpenPlan3D upstream editor
 
 **Free Open Source 2D/3D Floor Plan Editor**
 
