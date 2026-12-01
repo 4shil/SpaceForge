@@ -122,3 +122,9 @@ Validation on Node 26.13.1 / npm 11.20.0:
 - `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
   passed, 1/1 after rebuilding; verifies the assistant UI does not send without an access token.
 - No live provider request was made; no provider output, API cost or generation quality is claimed.
+- PR #4's first CI run was blocked at `audit:gate` by newly published advisories for transitive
+  `websocket-driver@0.7.5` under Firebase. No exception was added; npm's compatible fix raised it to
+  `0.8.3` and `websocket-extensions` to `0.3.0`. `npm.cmd ci` then installed 244 packages and
+  reported 0 vulnerabilities; `npm.cmd audit --audit-level=high` passed.
+- Full `npm.cmd test` after the lockfile fix — 2,096 passed / 2 failed (2,098 total); same upstream
+  `tests/skill-examples.test.ts` expectations for `SKILL.md` as baseline.
