@@ -3,9 +3,11 @@
   import type { Floor, Project } from '$lib/models/types';
   import { activeFloor, currentProject, selectedElementId, undoHistoryStore } from '$lib/stores/project';
   import { resolveRooms } from '$lib/utils/roomDetection';
+  import { buildAssistantContext } from '$lib/utils/assistantContext';
 
   let { onclose }: { onclose: () => void } = $props();
   type PanelTab = 'assistant' | 'context' | 'analysis' | 'alternatives' | 'revisions';
+  type ChatMessage = { role: 'user' | 'assistant'; content: string };
   let tab = $state<PanelTab>('assistant');
   const tabs = [
     { id: 'assistant', label: 'spaceforge.panel.assistant' },
@@ -56,6 +58,12 @@
   let floor = $state<Floor | null>(null);
   let selectedId = $state<string | null>(null);
   let history = $state<{ entries: { description: string; timestamp: number }[]; currentIndex: number }>({ entries: [], currentIndex: -1 });
+  let messages = $state<ChatMessage[]>([]);
+  let draft = $state('');
+  let accessToken = $state('');
+  let assistantError = $state('');
+  let sending = $state(false);
+  let lastModel = $state('');
   const stopProject = currentProject.subscribe((value) => project = value);
   const stopFloor = activeFloor.subscribe((value) => floor = value);
   const stopSelection = selectedElementId.subscribe((value) => selectedId = value);
@@ -63,9 +71,46 @@
   import { onDestroy } from 'svelte';
   onDestroy(() => { stopProject(); stopFloor(); stopSelection(); stopHistory(); });
 
+  function appendMessage(current: ChatMessage[], message: ChatMessage): ChatMessage[] {
+    return [...current, message].slice(-12);
+  }
+
   let rooms = $derived(floor ? resolveRooms(floor) : []);
   let selected = $derived(selectedObject(project, selectedId));
   let measuredLength = $derived(wallLength(floor) / 100);
+
+  async function sendMessage(event: SubmitEvent) {
+    event.preventDefault();
+    const content = draft.trim();
+    if (!content || !accessToken || !project || sending) {
+      if (!accessToken) assistantError = $t('spaceforge.panel.tokenRequired');
+      return;
+    }
+    const nextMessages = appendMessage($state.snapshot(messages), { role: 'user', content });
+    sending = true;
+    assistantError = '';
+    try {
+      const response = await fetch('/api/spaceforge/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-spaceforge-ai-token': accessToken },
+        body: JSON.stringify({ messages: nextMessages, context: buildAssistantContext(project, floor?.id) }),
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const result: unknown = await response.json();
+      if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error($t('spaceforge.panel.requestFailed'));
+      const data = result as { text?: unknown; model?: unknown; error?: unknown };
+      if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : $t('spaceforge.panel.requestFailed'));
+      if (typeof data.text !== 'string' || !data.text.trim()) throw new Error($t('spaceforge.panel.requestFailed'));
+      messages = appendMessage(nextMessages, { role: 'assistant', content: data.text });
+      lastModel = typeof data.model === 'string' ? data.model : '';
+      draft = '';
+    } catch (error) {
+      assistantError = error instanceof Error ? error.message : $t('spaceforge.panel.requestFailed');
+    } finally {
+      sending = false;
+    }
+  }
 </script>
 
 <aside aria-label={$t('spaceforge.panel.title')} class="flex h-full w-[min(22rem,88vw)] shrink-0 flex-col border-l border-gray-200 bg-white text-gray-800 shadow-xl max-md:fixed max-md:inset-y-12 max-md:right-0 max-md:z-[60]">
@@ -80,7 +125,7 @@
   </nav>
   <div class="min-h-0 flex-1 overflow-y-auto p-4">
     {#if tab === 'assistant'}
-      <div class="space-y-3">
+      <div class="flex h-full flex-col gap-3">
         {#if project?.designRequirements}
           <section class="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
             <h3 class="text-xs font-semibold text-indigo-900">{$t('spaceforge.brief.title')}</h3>
@@ -88,10 +133,23 @@
             <p class="mt-2 text-[11px] text-indigo-700">{project.designRequirements.bedrooms} bed · {project.designRequirements.bathrooms} bath · {project.designRequirements.buildingType}</p>
           </section>
         {/if}
-        <div class="rounded-lg border border-gray-200 p-3 text-xs leading-relaxed text-gray-600">{$t('spaceforge.panel.unavailable')}</div>
-        <label class="sr-only" for="spaceforge-prompt">{$t('spaceforge.panel.prompt')}</label>
-        <textarea id="spaceforge-prompt" rows="3" disabled placeholder={$t('spaceforge.panel.prompt')} class="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-500"></textarea>
-        <button disabled class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white opacity-50">{$t('spaceforge.panel.send')}</button>
+        <p class="rounded-lg border border-gray-200 bg-gray-50 p-3 text-[11px] leading-relaxed text-gray-600">{$t('spaceforge.panel.privacy')}</p>
+        <div class="min-h-0 flex-1 space-y-3 overflow-y-auto" aria-live="polite">
+          {#each messages as message, index (`${index}-${message.role}`)}
+            <p class="whitespace-pre-wrap rounded-lg p-3 text-xs leading-relaxed {message.role === 'user' ? 'ml-5 bg-indigo-50 text-indigo-950' : 'mr-3 border border-gray-200 text-gray-700'}">{message.content}</p>
+          {/each}
+          {#if sending}<p role="status" class="text-xs text-gray-500">{$t('spaceforge.panel.thinking')}</p>{/if}
+          {#if lastModel}<p class="text-right text-[10px] text-gray-400">{$t('spaceforge.panel.model')}: {lastModel}</p>{/if}
+        </div>
+        <form class="space-y-2 border-t border-gray-100 pt-3" onsubmit={sendMessage}>
+          <label class="block text-[11px] font-medium text-gray-600" for="spaceforge-access-token">{$t('spaceforge.panel.accessToken')}
+            <input id="spaceforge-access-token" bind:value={accessToken} type="password" minlength="32" autocomplete="off" spellcheck="false" class="mt-1 w-full rounded-md border border-gray-300 px-2.5 py-2 text-xs" />
+          </label>
+          <label class="sr-only" for="spaceforge-prompt">{$t('spaceforge.panel.prompt')}</label>
+          <textarea id="spaceforge-prompt" bind:value={draft} maxlength="4000" rows="3" disabled={sending} placeholder={$t('spaceforge.panel.prompt')} class="w-full resize-y rounded-lg border border-gray-200 p-3 text-sm"></textarea>
+          {#if assistantError}<p role="alert" class="text-xs text-red-700">{assistantError}</p>{/if}
+          <button disabled={sending || !draft.trim()} class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white enabled:hover:bg-indigo-700 disabled:opacity-50">{sending ? $t('spaceforge.panel.thinking') : $t('spaceforge.panel.send')}</button>
+        </form>
       </div>
     {:else if tab === 'context'}
       <div class="space-y-2">
@@ -117,7 +175,7 @@
       <div class="space-y-3">
         <div class="rounded-lg border border-gray-200 p-3"><p class="text-xs text-gray-500">{$t('spaceforge.panel.wallLength')}</p><p class="mt-1 text-lg font-semibold tabular-nums">{measuredLength.toFixed(2)} m</p></div>
         <p class="text-[11px] leading-relaxed text-gray-500">{$t('spaceforge.panel.unitNote')}</p>
-        <p class="rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">{$t('spaceforge.panel.unavailable')}</p>
+        <p class="rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">{$t('spaceforge.panel.analysisUnavailable')}</p>
       </div>
     {:else if tab === 'alternatives'}
       <p class="rounded-lg border border-dashed border-gray-300 p-4 text-xs leading-relaxed text-gray-500">{$t('spaceforge.panel.alternativesUnavailable')}</p>

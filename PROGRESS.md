@@ -96,5 +96,29 @@ Validation on Node 26.13.1 / npm 11.20.0:
   checks for `SKILL.md`; same baseline failures documented above.
 - No live AI provider calls were made; provider credentials/spending approval are not available.
 
-Phase 1 remains uncommitted on `phase/01-ai-workspace`. Phase 2 must add a server-only provider
-boundary, validated bounded context and mocked provider tests before any live provider verification.
+Phase 1 commit `8fa804f` is pushed on `phase/01-ai-workspace`; PR #3 is open against `main`.
+
+## Phase 2 — AI and context
+
+- [x] Added a compact active-floor context builder in native XY centimetres, with bounded geometry
+  samples and no attachments, image data or full-project upload.
+- [x] Added server-only OpenAI Responses adapter behind an `AiProvider` contract and validated,
+  non-streaming assistant route.
+- [x] Added session-only operator access-token UI, request privacy disclosure, cross-origin rejection,
+  disabled-by-default configuration, no-retry behavior, 30-second timeout, 1,200 output-token cap,
+  and four requests/minute per process.
+- [x] Added mocked-provider/context validation unit tests and a browser check for missing local token.
+- [ ] Live provider verification and durable shared-hosting authentication/spend quota remain blocked:
+  no provider credentials or spending approval are available, and the in-process rate limit is not a
+  cross-instance cost control. Keep server AI disabled for public/shared deployment until those gates
+  are supplied.
+
+Validation on Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed, 0 Svelte diagnostics; existing SvelteKit alias/tsconfig notices.
+- `npm.cmd test -- tests/spaceforge-ai.test.ts tests/design-requirements.test.ts` — passed, 11/11.
+- `NODE_ENV=production npm.cmd run build` — passed; existing configuration notices and large bundle
+  warnings.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
+  passed, 1/1 after rebuilding; verifies the assistant UI does not send without an access token.
+- No live provider request was made; no provider output, API cost or generation quality is claimed.
