@@ -40,14 +40,19 @@ summarized selectively rather than copying the whole history to every prompt.
 
 ## Candidate layout intermediate representation
 
-The solver should emit a versioned `LayoutCandidate`: unit scale and origin; building envelope;
-rooms with stable candidate IDs, polygons, target/minimum dimensions, zone and adjacency intent;
-wall centerlines with thickness and shared-boundary references; openings attached to wall ID and
-normalized position; circulation regions; furniture bounds/anchors; assumptions; and solver
-diagnostics. Convert it deterministically to native `Floor` collections, deduplicating shared walls
-and preserving openings as wall-relative values. Use integer-scaled coordinates (e.g. centimeters
-or millimeters) if the solver requires integers. The representation is a design contract, not a
-Phase 0 implementation.
+`src/lib/models/layoutCandidate.ts` currently defines a versioned `LayoutCandidate` in centimetres:
+rectangular room cells, a rectangular building envelope, deduplicated wall centerlines with shared
+room references, wall-relative doors/windows, assumptions, and diagnostics. Its deterministic
+first-pass grid generator is a conceptual heuristic, not an architectural solver. It does not
+optimize room sizes or adjacency and does not apply orientation, privacy, accessibility, furniture,
+or style preferences. Do not infer code compliance from a candidate.
+
+The converter creates native editable `Floor` collections only after candidate topology, openings,
+connectivity and bounds are checked. UI acceptance is restricted to a floor without editable
+geometry and applies through `applyExternalProject()` as one undo step. It does not overwrite a
+populated floor. This initial implementation is intentionally narrower than the future solver
+contract: polygonal rooms, target/minimum dimensions, zones, furniture anchors and optimization
+diagnostics remain future work.
 
 ## Future operation contract
 

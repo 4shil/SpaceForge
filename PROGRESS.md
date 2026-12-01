@@ -128,3 +128,32 @@ Validation on Node 26.13.1 / npm 11.20.0:
   reported 0 vulnerabilities; `npm.cmd audit --audit-level=high` passed.
 - Full `npm.cmd test` after the lockfile fix — 2,096 passed / 2 failed (2,098 total); same upstream
   `tests/skill-examples.test.ts` expectations for `SKILL.md` as baseline.
+
+## Phase 3 — Geometry and generation
+
+- [x] Added a deterministic local candidate generator using rectangular room cells, shared-wall
+  deduplication, schematic wall-relative doors, optional exterior windows, and explicit limitations.
+- [x] Added candidate checks for envelope containment, overlap, boundary references, room connectivity,
+  wall/opening geometry and opening clearances before conversion.
+- [x] Added native editable `Floor` conversion with unique stable-per-acceptance IDs and validated
+  project output; populated floors are not overwritten.
+- [x] Added a candidate preview and explicit acceptance UI. Accepted geometry uses
+  `applyExternalProject()` as one undo step.
+- [x] Added synthetic generator/conversion tests and browser coverage for preview, acceptance and
+  single-step undo.
+- [ ] This is a first-pass heuristic, not an architectural/constraint solver. Room sizing,
+  adjacency optimization, room-specific constraints, privacy/daylight/accessibility, orientation,
+  style, furniture, jurisdiction rules, scoring and alternatives remain future work.
+
+Validation on Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed, 0 Svelte diagnostics; existing SvelteKit alias/tsconfig notices.
+- `npm.cmd test -- tests/layout-candidate.test.ts tests/design-requirements.test.ts` — passed, 9/9.
+- `NODE_ENV=production npm.cmd run build` — passed; existing configuration notices and large bundle
+  warnings.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
+  passed, 1/1; candidate preview, acceptance and single-step undo verified.
+- No AI provider call was used; all layout generation is local and deterministic.
+
+Work remains uncommitted on `phase/03-geometry`. PR #4's CI was retriggered by the dependency-lock
+fix; check its current state before creating a dependent Phase 3 PR.
