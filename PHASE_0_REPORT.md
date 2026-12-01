@@ -8,12 +8,15 @@ working tree. The current branch is `phase/00-foundation`. `upstream` points to
 `https://github.com/laanlabs/openPlan3D.git`; `origin` points to `https://github.com/4shil/SpaceForge.git`.
 Authenticated account `4shil` had repo/workflow scopes; the target did not exist and was created as
 public at [github.com/4shil/SpaceForge](https://github.com/4shil/SpaceForge). The upstream commit
-history is retained. Push/PR/CI/merge status is pending.
+history is retained. Remote `main` points to upstream base `6ead7b5`; the phase branch was pushed.
+Commit `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7` contains the Phase 0 docs and screenshots. PR
+[#1](https://github.com/4shil/SpaceForge/pull/1) is open against `main`. Its build job passed;
+browser and benchmark jobs are still running. Merge status: pending required checks and PR merge.
 
 Upstream is MIT licensed. `LICENSE` credits theLodgeStudio (2026); retain the file and attribution.
 The upstream `package.json` and `package-lock.json` establish npm. `.nvmrc` requires Node 24. The
-available machine runtime was Node 26.13.1/npm 11.20.0; `npm.cmd ci` was invoked after finding no
-`node_modules`, but its completion/output was not observable and must be verified.
+available machine runtime was Node 26.13.1/npm 11.20.0. `npm.cmd ci` completed successfully after
+finding no `node_modules`; the lockfile was not changed.
 
 ## Verified upstream architecture and reusable interfaces
 
@@ -123,25 +126,26 @@ Both failures are in unchanged upstream `tests/skill-examples.test.ts`: expected
 frontmatter and an inline JSON example. The production build passed with existing SvelteKit config
 notices and large-chunk warnings.
 
-After installing the pinned Chromium, the selected Playwright suite passed 33/33. It covered editor
+After installing the pinned Chromium, the selected Playwright suites passed 35/35. They covered editor
 startup, project creation/open/import/export, wall dimensions, opening edits, room data preservation,
 undo/redo, saving/reloading, furniture, native packages, and 3D navigation/screenshot export. The
 build was served through Playwright's configured production servers on 4188/4189. Captured synthetic
 baseline screenshots: [welcome/dashboard](docs/phase0-baseline/dashboard.png) and
 [blank 2D editor](docs/phase0-baseline/editor-2d.png). No user project content is present.
 
-The repository has no lint script. Audit gate and catalog check remain to run. A first browser attempt
-`npm.cmd run audit:gate` failed to spawn `npm` (`spawnSync npm ENOENT`) because PowerShell resolves
-the Windows `npm.cmd` shim; direct `npm.cmd audit --audit-level=high` passed with 0 vulnerabilities.
-`npm.cmd run catalog:check` failed on upstream `License notice changed: furniture-kit`. A first
-browser attempt failed before launch because the pinned Chromium executable was missing; after
-installation, all selected browser tests passed. These are baseline/tooling issues, not changes from
-Phase 0.
+The repository has no lint script. `npm.cmd run audit:gate` failed locally to spawn `npm`
+(`spawnSync npm ENOENT`) because PowerShell resolves the Windows `npm.cmd` shim; direct
+`npm.cmd audit --audit-level=high` passed with 0 vulnerabilities. Local `npm.cmd run catalog:check`
+reported `License notice changed: furniture-kit`. The PR's Linux build job passed `catalog:check`,
+`audit:gate`, `npm test`, `npm run check`, and `npm run build`; this confirms those local failures
+do not reproduce in CI. The desktop and phone-viewport benchmark jobs passed without producing
+Phase 0 performance claims. A first browser attempt failed before launch because pinned Chromium was
+missing; after installation, all 35 selected browser tests passed. The remote browser matrix is
+still pending.
 
 ## Outstanding work and readiness
 
-Remaining: review and commit documentation/screenshots; push the phase branch; open PR against main;
-monitor required CI and merge through the PR using a merge commit if branch rules permit. Direct
-pushes/merges to `main` remain prohibited. No commit hash or PR number is claimed yet. Phase 1 is
-ready after the upstream unit/catalog baseline failures are triaged and the Phase 0 PR passes its
-required checks.
+Remaining: monitor the PR's browser/benchmark jobs and merge through the PR using a merge commit if
+all required checks and branch rules permit. Direct pushes/merges to `main` remain prohibited. PR
+URL and initial Phase 0 commit hash are recorded above. Phase 1 is ready after CI succeeds and the
+documented Windows-only baseline differences are understood.

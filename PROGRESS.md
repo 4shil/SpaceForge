@@ -12,8 +12,10 @@
 - [x] Install locked dependencies (installed under available Node 26.13.1; Node 24 not available).
 - [x] Run type check, unit tests, production build and selected Chromium browser flows.
 - [x] Capture synthetic baseline screenshots and complete the Phase 0 report.
-- [x] Run audit/catalog checks and direct npm audit; catalog audit has an upstream failure.
-- [ ] Review diff, commit and push phase branch, open PR.
+- [x] Run audit/catalog checks and direct npm audit; local Windows npm/catalog wrappers differ from
+  the passing Linux CI checks.
+- [x] Review diff, commit and push phase branch; create PR #1 against `main`.
+- [ ] Monitor browser/benchmark CI and merge through the PR when required checks pass.
 
 ## Environment findings
 
@@ -22,13 +24,13 @@
 - `origin`: `https://github.com/4shil/SpaceForge.git`; `upstream`:
   `https://github.com/laanlabs/openPlan3D.git`. Authenticated GitHub user is `4shil`.
 - Created public repository `https://github.com/4shil/SpaceForge`; the exact repo was absent before
-  creation. `gh auth status` has repo/workflow scopes. The repository is still empty until branch
-  push and PR creation.
+  creation. `main` points at upstream base `6ead7b5`; phase branch pushed. PR #1 is open at
+  `https://github.com/4shil/SpaceForge/pull/1`. `gh auth status` has repo/workflow scopes.
 - `.nvmrc` and `CONTRIBUTING.md` specify Node 24; available runtime is Node 26.13.1 and npm 11.20.0.
   PowerShell blocks the `npm.ps1` shim; `npm.cmd` is available. `node_modules` was absent at first;
-  `npm.cmd ci` was invoked and created it, but the command returned no captured output, so install
-  success still needs verification.
-- Current local branch is `phase/00-foundation`; upstream history is retained.
+  `npm.cmd ci` succeeded and created it.
+- Current local branch is `phase/00-foundation`; upstream history is retained. Initial docs commit is
+  `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7`.
 
 ## Validation ledger
 
@@ -66,4 +68,8 @@ Environment: Node 26.13.1, npm 11.20.0; lockfile unchanged.
 No app source or dependency lock changes were made. The two unit failures are recorded as upstream
 baseline failures, not SpaceForge regressions. One preliminary browser attempt failed before launch
 because Chromium was absent; after installing Playwright's pinned Chromium with required profile
-access, the selected 33-test run passed.
+access, the selected browser run passed. A second focused run passed 2/2 room/opening specs.
+
+PR #1 workflow run `46715444342`: build job passed dependency install, catalog, audit, type,
+unit and production build steps; desktop and phone-viewport benchmark jobs also passed. Browser
+matrix jobs are still running; merge remains pending.
