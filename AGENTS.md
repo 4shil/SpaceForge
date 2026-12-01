@@ -55,3 +55,31 @@ npm run test:browser -- tests/browser/<name>.spec.ts --project=chromium
   for what the user sees.
 - Do not commit scans, photos, credentials or build output. Use synthetic plans in tests.
 - Merging to `main` deploys the public site. Do not merge or push to `main`.
+
+## SpaceForge project rules
+
+SpaceForge is an AI-native, single-floor residential design studio built on this editor. Preserve
+upstream features, data compatibility, attribution and history. Read `HANDOFF.md` and
+`PROGRESS.md` before continuing after a context reset; read `ARCHITECTURE.md` and
+`GEOMETRY_CONTRACT.md` before changing geometry or project state.
+
+- Keep AI orchestration provider-independent and server-side. Never put provider keys in browser
+  code, committed files, logs, screenshots or project packages. Declare server environment
+  variables in `src/env.ts`.
+- Stage AI edits on a candidate project, validate them, and apply accepted changes through
+  store-owned operations as one undo step. Never mutate a subscribed project snapshot directly.
+- Preserve unknown project fields and keep new serialized fields optional. Update validation and
+  package format documentation for any data model change.
+- Validate tool inputs and outputs; use stable object IDs; bound timeouts, retries, tool calls,
+  visual correction iterations and API spend. Do not add multi-agent infrastructure without a
+  demonstrated need.
+- Distinguish geometric adjacency from traversable connectivity. Keep legal requirements separate
+  from configurable design heuristics; generated designs are conceptual, not certified plans.
+- Do not fabricate test results, solver performance, benchmark scores, API costs or provider
+  behavior. Record the command, environment, outcome and any limitation in `PROGRESS.md`.
+- Prefer concise implementation notes and selective project context over sending the whole project
+  repeatedly. No vector database is planned.
+- Use the upstream Node version in `.nvmrc` (24) and npm lockfile. Do not upgrade dependencies
+  unless the task requires it. Use focused tests and preserve synthetic fixtures.
+- Work on `phase/*` branches. Never push or merge directly to `main`; use a reviewed PR and honor
+  branch protection. Keep commits meaningful and follow `CONTRIBUTING.md`.
