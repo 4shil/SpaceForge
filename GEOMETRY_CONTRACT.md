@@ -1,0 +1,69 @@
+# Geometry and agent contract
+
+## Native representation
+
+`src/lib/models/types.ts` defines the persisted model. Plan coordinates are centimeters in XY.
+Walls are endpoint segments with thickness and height. Doors and windows reference a wall ID and
+normalized position `t` from 0 to 1. Rooms are derived from wall loops and may carry saved labels,
+category and metadata. Furniture uses position, rotation, scale and optional dimensions/catalog
+identity. The 3D viewer maps plan coordinates to Three.js world space with Y up.
+
+Prefer native IDs as references. Imported/generated objects receive stable IDs before an operation
+is proposed. A room polygon is derived geometry; do not assume a room is an independently movable
+rectangle. Door placement must preserve its host wall reference and clearance. Wall thickness and
+shared-wall ownership must be accounted for in any solver representation.
+
+## Spatial context shape (planned)
+
+```ts
+type Provenance<T> = { value: T | null; source: 'user' | 'assumption' | 'missing'; note?: string };
+type SpatialContext = {
+  projectId: string; revision: string; units: 'cm'; coordinateFrame: 'plan-xy';
+  plot: { polygon: Point[] | null; northDegrees: number | null };
+  buildingEnvelope: Point[] | null;
+  floors: Array<{ floorId: string; rooms: RoomContext[]; walls: WallContext[];
+    openings: OpeningContext[]; furniture: FurnitureBounds[] }>;
+  adjacency: Array<{ a: string; b: string; relation: 'touching' | 'near'; sharedBoundaryCm?: number }>;
+  connectivity: Array<{ fromRoomId: string; toRoomId: string; viaOpeningId: string }>;
+  constraints: Array<{ id: string; kind: string; severity: 'hard' | 'soft'; provenance: string }>;
+  userPreferences: Array<{ key: string; value: unknown; provenance: string }>;
+};
+```
+
+`RoomContext` carries stable room ID, polygon, area, dimensions and wall IDs. `WallContext` carries
+stable wall ID, endpoints, thickness and exterior relation. `OpeningContext` carries ID, kind,
+wall ID, normalized position, width and type. `FurnitureBounds` carries item ID and transformed
+axis-aligned bounds. Plot may be unknown because the current model does not define a plot object.
+Adjacency and connectivity are derived separately; actual traversal requires a valid connecting
+opening, not mere polygon proximity. Revision history comes from undo snapshots and should be
+summarized selectively rather than copying the whole history to every prompt.
+
+## Candidate layout intermediate representation
+
+The solver should emit a versioned `LayoutCandidate`: unit scale and origin; building envelope;
+rooms with stable candidate IDs, polygons, target/minimum dimensions, zone and adjacency intent;
+wall centerlines with thickness and shared-boundary references; openings attached to wall ID and
+normalized position; circulation regions; furniture bounds/anchors; assumptions; and solver
+diagnostics. Convert it deterministically to native `Floor` collections, deduplicating shared walls
+and preserving openings as wall-relative values. Use integer-scaled coordinates (e.g. centimeters
+or millimeters) if the solver requires integers. The representation is a design contract, not a
+Phase 0 implementation.
+
+## Future operation contract
+
+Each tool uses a runtime-validated discriminated input, structured result (`ok`, changed IDs,
+warnings, validation summary), stable object references, deterministic semantics where practical,
+and explicit errors (unknown ID, invalid dimensions, boundary violation, conflict, stale revision,
+canceled). Geometry edits apply to a cloned candidate. Validate the complete candidate before
+acceptance and commit as a single history entry. Existing `src/lib/utils/agentOps.ts` and
+`src/lib/stores/project.ts` are the current integration references; expand store APIs deliberately
+instead of bypassing them.
+
+## Hard and soft constraints
+
+Hard: required room inventory, minimum dimensions, no room overlap, envelope containment, accessible
+occupied rooms, valid door connections and required circulation clearance. Soft: area efficiency,
+preferred adjacency, privacy/zoning, exterior-wall access, daylight potential, low corridor waste
+and style preferences. Constraint failures are explicit and cannot be hidden by a visual score.
+Room polygons may be non-rectangular; wall thickness, shared walls, openings and circulation affect
+clear dimensions and should be accounted for before claiming a fit.
