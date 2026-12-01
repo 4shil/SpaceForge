@@ -15,7 +15,7 @@
 - [x] Run audit/catalog checks and direct npm audit; local Windows npm/catalog wrappers differ from
   the passing Linux CI checks.
 - [x] Review diff, commit and push phase branch; create PR #1 against `main`.
-- [ ] Monitor browser/benchmark CI and merge through the PR when required checks pass.
+- [x] Monitor hosted CI and merge PR #1 with a merge commit after CI passed on rerun.
 
 ## Environment findings
 
@@ -24,13 +24,15 @@
 - `origin`: `https://github.com/4shil/SpaceForge.git`; `upstream`:
   `https://github.com/laanlabs/openPlan3D.git`. Authenticated GitHub user is `4shil`.
 - Created public repository `https://github.com/4shil/SpaceForge`; the exact repo was absent before
-  creation. `main` points at upstream base `6ead7b5`; phase branch pushed. PR #1 is open at
+  creation. `main` points at upstream base `6ead7b5`; phase branch pushed. PR #1 is merged at
   `https://github.com/4shil/SpaceForge/pull/1`. `gh auth status` has repo/workflow scopes.
 - `.nvmrc` and `CONTRIBUTING.md` specify Node 24; available runtime is Node 26.13.1 and npm 11.20.0.
   PowerShell blocks the `npm.ps1` shim; `npm.cmd` is available. `node_modules` was absent at first;
   `npm.cmd ci` succeeded and created it.
-- Current local branch is `phase/00-foundation`; upstream history is retained. Initial docs commit is
-  `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7`.
+- Local `main` is synchronized to `origin/main` at merge commit
+  `5bfc112a74957e5b0a415a5c43a17619f19357b6`. Phase 0 commits:
+  `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7` and
+  `bafb97de8f69ac3bc0c2562a0b88f093707276bd`.
 
 ## Validation ledger
 
@@ -70,6 +72,6 @@ baseline failures, not SpaceForge regressions. One preliminary browser attempt f
 because Chromium was absent; after installing Playwright's pinned Chromium with required profile
 access, the selected browser run passed. A second focused run passed 2/2 room/opening specs.
 
-PR #1 workflow run `46715444342`: build job passed dependency install, catalog, audit, type,
-unit and production build steps; desktop and phone-viewport benchmark jobs also passed. Browser
-matrix jobs are still running; merge remains pending.
+PR #1 workflow run `46715444342` passed all 28 jobs. Follow-up run `46716440964` had one
+intermittent Chromium failure and two canceled WebKit shards; rerunning failed/canceled jobs passed,
+leaving 28/28 successful. PR #1 merged with a merge commit; local `main` is fast-forward synced.

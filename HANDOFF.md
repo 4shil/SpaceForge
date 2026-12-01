@@ -10,13 +10,11 @@ Use the candidate-copy approach and add deterministic geometry validation before
 AI proposal. Browser projects live in IndexedDB, so future server AI routes need bounded project
 context sent from the client.
 
-Before coding, confirm current branch/status and read repository guidance. The current branch is
-`phase/00-foundation`; `origin` is `4shil/SpaceForge` and `upstream` is `laanlabs/openPlan3D`.
-Dependencies installed, type check/build passed, 33 selected Chromium specs passed, and the full unit
-suite has two upstream `SKILL.md` example test failures. The runtime is Node 26.13.1 while `.nvmrc`
-specifies 24. See `PROGRESS.md` for exact commands and results.
+Before coding, confirm current branch/status and read repository guidance. Phase 0 is complete and
+PR #1 merged to `main` as `5bfc112`. The first hosted CI run passed 28/28 jobs; a second run's
+intermittent Chromium failure and canceled WebKit shards passed on rerun. Local Windows checks differ
+from Linux CI as detailed in `PROGRESS.md`. The runtime was Node 26.13.1 while `.nvmrc` specifies 24.
 
-No paid API calls were made. The current agent instructions prohibit direct pushes/merges to `main`
-and require a reviewed PR; the user's requested PR workflow is compatible. Open and monitor the PR
-from the phase branch, then use merge commit only through that PR if required CI and branch rules
-allow it. Record repository creation, PR and merge status in `PHASE_0_REPORT.md`.
+No paid API calls were made. Do not begin Phase 1 until requested. Preserve the prohibition on
+direct pushes/merges to `main`; use reviewed PRs and merge commits. Repository, PR, merge and
+validation details are in `PHASE_0_REPORT.md`.
