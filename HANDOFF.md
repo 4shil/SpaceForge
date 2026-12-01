@@ -3,8 +3,8 @@
 Read `AGENTS.md`, `PROGRESS.md`, `ARCHITECTURE.md`, `GEOMETRY_CONTRACT.md`, and `AI_ARCHITECTURE.md`.
 The repo is an existing OpenPlan3D checkout; preserve its MIT attribution/history and native project
 compatibility. Phase 0 is merged; Phase 1 is committed as `8fa804f` on `phase/01-ai-workspace`
-(PR #3 open). Phase 2 is committed on `phase/02-ai-context` (PR #4 open). Phase 3 work is in
-progress on `phase/03-geometry`.
+(PR #3 open). Phase 2 is committed on `phase/02-ai-context` (PR #4 open). Phase 3 is committed as
+`22eb940` on `phase/03-geometry` (stacked PR #5 open against Phase 2).
 
 Verified geometry mutation seam: `src/lib/stores/project.ts`. Verified candidate transaction
 pattern: `src/lib/utils/agentOps.ts` (`applyAgentOps`) plus the bridge's one-step undo application.
@@ -16,7 +16,9 @@ Before coding, confirm current branch/status and read repository guidance. `orig
 `4shil/SpaceForge` and `upstream` is `laanlabs/openPlan3D`; Phase 0 PRs #1 and #2 are merged.
 Phases 1–2 type check, production build, focused unit tests and focused Chromium flow passed. Phase 3
 generator/conversion tests, type check, production build, and the Chromium preview/accept/undo flow
-have passed locally. Full suite still has two baseline upstream `SKILL.md` example test failures.
+have passed locally. The current PR #4 CI run has build and benchmarks passing, but has failed browser
+shard 4 in all three browsers, with other browser shards pending; investigate before merge. Full suite
+still has two baseline upstream `SKILL.md` example test failures.
 Runtime is Node 26.13.1 while `.nvmrc` specifies 24. See `PROGRESS.md` for the validation ledger.
 
 No paid API calls were made and no provider credentials/spending approval are confirmed. Phase 2

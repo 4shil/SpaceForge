@@ -155,5 +155,11 @@ Validation on Node 26.13.1 / npm 11.20.0:
   passed, 1/1; candidate preview, acceptance and single-step undo verified.
 - No AI provider call was used; all layout generation is local and deterministic.
 
-Work remains uncommitted on `phase/03-geometry`. PR #4's CI was retriggered by the dependency-lock
-fix; check its current state before creating a dependent Phase 3 PR.
+Phase 3 commit `22eb940` is pushed on `phase/03-geometry`; stacked PR #5 is open against
+`phase/02-ai-context`: https://github.com/4shil/SpaceForge/pull/5.
+
+PR #4's post-lockfile CI build and benchmarks passed. At the last check, browser shard 4 failed in
+Chromium, Firefox and WebKit while additional shards were still pending; detailed logs were not yet
+available because the workflow remained in progress. Do not treat PR #4 as green until these failures
+are diagnosed and the complete workflow passes. PR #3 also remains open; its current merge status
+must be reviewed before merging the stacked phase branches.
