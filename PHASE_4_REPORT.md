@@ -113,6 +113,8 @@ the 30-minute job limit because `playwright install --with-deps webkit` spent 26
 installing OS dependencies before tests began. The browser job now uses the Playwright 1.63.0 Noble
 container, which carries matching browser binaries and system dependencies; the repeated install
 step is removed. The full matrix must pass on the new PR head before merge.
+The first container run then exposed Firefox's root-user HOME ownership check; the Firefox test
+step now uses `/root` as HOME, and validation is running again on the latest PR head.
 
 ## Screenshots
 

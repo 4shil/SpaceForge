@@ -211,4 +211,5 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   Playwright browsers; `tests/aiKeys.test.ts` passed 6/6; Svelte check, full unit suite and
   production build passed. GitHub WebKit shards timed out while installing system dependencies, so
   CI now uses the matching Playwright container with browsers and dependencies preinstalled. The
-  new exact-head workflow must pass before any merge.
+  first container run exposed Firefox's root HOME ownership check; the Firefox CI command now sets
+  HOME to `/root`. The latest exact-head workflow must pass before any merge.
