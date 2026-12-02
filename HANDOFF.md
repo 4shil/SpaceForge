@@ -1,20 +1,19 @@
 # Handoff
 
-Read `AGENTS.md`, `PROGRESS.md`, then `PHASE_0_REPORT.md`. The repo is an existing OpenPlan3D
-checkout; preserve its MIT attribution and native project compatibility. Phase 0 is documentation
-and verification only; do not begin Phase 1 UI or Phase 2 provider implementation.
+Read `AGENTS.md`, `PROGRESS.md`, `ARCHITECTURE.md`, `GEOMETRY_CONTRACT.md`, and `AI_ARCHITECTURE.md`.
+This is an OpenPlan3D-derived repository; preserve upstream MIT attribution, project compatibility,
+and history.
 
-Verified geometry mutation seam: `src/lib/stores/project.ts`. Verified candidate transaction
-pattern: `src/lib/utils/agentOps.ts` (`applyAgentOps`) plus the bridge's one-step undo application.
-Use the candidate-copy approach and add deterministic geometry validation before later accepting an
-AI proposal. Browser projects live in IndexedDB, so future server AI routes need bounded project
-context sent from the client.
+Phase 0 is merged through PRs #1 and #2. Phase 1 is committed on `phase/01-ai-workspace`; PR #3 is
+open against `main`. It adds a local-first design brief and SpaceForge workspace while preserving
+native project data. The branch includes current `origin/main` in merge commit `1fa6440`, resolving
+the prior PR conflict. Type check, focused tests, build, and Chromium workspace flow passed locally.
 
-Before coding, confirm current branch/status and read repository guidance. Phase 0 is complete and
-PR #1 merged to `main` as `5bfc112`. The first hosted CI run passed 28/28 jobs; a second run's
-intermittent Chromium failure and canceled WebKit shards passed on rerun. Local Windows checks differ
-from Linux CI as detailed in `PROGRESS.md`. The runtime was Node 26.13.1 while `.nvmrc` specifies 24.
+Geometry mutations belong in `src/lib/stores/project.ts`; use candidate copies, complete validation,
+and store-owned commits as one undo step. Browser projects live in IndexedDB. Provider credentials
+remain server-only; no paid AI calls have been made or authorized. Work on phase branches and use
+reviewed PRs; do not push or merge directly to `main`.
 
-No paid API calls were made. Do not begin Phase 1 until requested. Preserve the prohibition on
-direct pushes/merges to `main`; use reviewed PRs and merge commits. Repository, PR, merge and
-validation details are in `PHASE_0_REPORT.md`.
+The available runtime is Node 26.13.1 while `.nvmrc` specifies Node 24. The full unit suite has two
+documented upstream `tests/skill-examples.test.ts` failures. See `PROGRESS.md` for exact validation
+commands and outcomes.

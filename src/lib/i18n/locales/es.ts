@@ -1,4 +1,7 @@
+import { en } from './en';
+
 export const es = {
+  ...en,
   "settings.title": "Configuración",
   "settings.close": "Cerrar configuración",
   "settings.tabProject": "Proyecto",

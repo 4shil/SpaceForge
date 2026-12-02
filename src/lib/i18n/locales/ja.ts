@@ -1,4 +1,7 @@
+import { en } from './en';
+
 export const ja = {
+  ...en,
   "settings.title": "設定",
   "settings.close": "設定を閉じる",
   "settings.tabProject": "プロジェクト",

@@ -14,8 +14,7 @@ test('Portuguese library menus rename without changing geometry and cancel delet
   }, project);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Editor de plantas', exact: true })).toBeVisible();
-  await expect(page.getByText('1 projeto', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'SpaceForge', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const before = await savedProjects(page);
   const trigger = page.getByRole('button', { name: 'Ações do projeto Minha planta', exact: true });

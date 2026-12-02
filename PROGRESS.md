@@ -15,7 +15,7 @@
 - [x] Run audit/catalog checks and direct npm audit; local Windows npm/catalog wrappers differ from
   the passing Linux CI checks.
 - [x] Review diff, commit and push phase branch; create PR #1 against `main`.
-- [x] Monitor hosted CI and merge PR #1 with a merge commit after CI passed on rerun.
+- [x] Monitor hosted CI and merge through reviewed PRs #1 and #2.
 
 ## Environment findings
 
@@ -72,6 +72,40 @@ baseline failures, not SpaceForge regressions. One preliminary browser attempt f
 because Chromium was absent; after installing Playwright's pinned Chromium with required profile
 access, the selected browser run passed. A second focused run passed 2/2 room/opening specs.
 
-PR #1 workflow run `46715444342` passed all 28 jobs. Follow-up run `46716440964` had one
-intermittent Chromium failure and two canceled WebKit shards; rerunning failed/canceled jobs passed,
-leaving 28/28 successful. PR #1 merged with a merge commit; local `main` is fast-forward synced.
+PRs #1 and #2 are merged. Phase 0 workflow checks passed; see the PRs for the full CI record.
+
+## Phase 1 — Workspace
+
+- [x] Added SpaceForge identity, dashboard project search/sorting, and guided local design-brief capture.
+- [x] Added optional validated `designRequirements` metadata and format documentation while preserving
+  unknown project data and the existing editor workflow.
+- [x] Added a workspace panel with actual project/selection/history context, wall-length measurement,
+  and explicit unavailable states for unimplemented AI, analysis, and alternatives.
+- [x] Added focused schema/round-trip unit tests and a Chromium end-to-end flow covering responsive
+  dashboard viewports, brief save/open, editor context and project search.
+- [x] Fixed a browser-discovered wizard bug caused by numeric bindings producing numbers instead of
+  strings; focused browser flow now passes.
+
+Validation on Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed, 0 Svelte diagnostics; pre-existing SvelteKit alias/tsconfig notices.
+- `npm.cmd test -- tests/design-requirements.test.ts` — passed, 4/4.
+- `NODE_ENV=production npm.cmd run build` — passed after the wizard fix; existing configuration
+  notices and bundle-size warnings remain.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
+  passed, 1/1 after rebuilding. Covers local brief save/open and dashboard/editor flows.
+- Full unit suite — 2,089 passed, 2 failed in pre-existing upstream `tests/skill-examples.test.ts`
+  checks for `SKILL.md`; same baseline failures documented above.
+- No live AI provider calls were made; provider credentials/spending approval are not available.
+
+The inherited cross-browser suite had outdated dashboard-title assertions and treated the new static
+SpaceForge mark as a project thumbnail. Updated those expectations to match current behavior. The
+focused language/library/thumbnail Chromium suite passed 36/36. Phase 1 was merged with current
+`origin/main` in branch commit `1fa6440`, resolving PR #3's merge conflicts; full PR CI remains to be
+checked.
+
+PR #3's CI audit gate then exposed five new high/critical advisories against transitive
+`websocket-driver@0.7.5`. Backported Phase 2's compatible lockfile-only remediation to the Phase 1
+base (`websocket-driver@0.8.3`, `websocket-extensions@0.3.0`); no audit exception was added. Local
+Windows cannot run `npm run audit:gate` because its script invokes `npm` without the `.cmd` suffix;
+verify the audit in CI.

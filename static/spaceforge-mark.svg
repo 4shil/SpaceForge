@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="SpaceForge mark">
+  <rect x="2" y="2" width="44" height="44" rx="11" fill="#111827"/>
+  <path d="M11 13h26v22H11z" fill="none" stroke="#e5e7eb" stroke-width="1.6"/>
+  <path d="M11 21h10v14M27 13v8h10M21 21h6v8h10" fill="none" stroke="#a5b4fc" stroke-width="1.8"/>
+  <circle cx="21" cy="21" r="2.2" fill="#818cf8"/>
+  <circle cx="27" cy="29" r="2.2" fill="#818cf8"/>
+</svg>

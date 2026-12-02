@@ -15,6 +15,8 @@
   import LibraryStorageNote from '$lib/components/LibraryStorageNote.svelte';
   import ProjectActionsMenu from '$lib/components/ProjectActionsMenu.svelte';
   import { houseTemplates } from '$lib/utils/houseTemplates';
+  import DesignBriefDialog from '$lib/components/DesignBriefDialog.svelte';
+  import type { DesignRequirements } from '$lib/models/designRequirements';
 
   const openingLifetime = new AbortController();
   onDestroy(() => openingLifetime.abort());
@@ -36,6 +38,19 @@
   let duplicating = $state(false);
   let newProjectButton = $state<HTMLButtonElement>();
   let showTemplateModal = $state(false);
+  let showBriefDialog = $state(false);
+  let projectSearch = $state('');
+  let sortOrder = $state<'recent' | 'name-asc' | 'name-desc'>('recent');
+  let visibleProjects = $derived.by(() => {
+    const query = projectSearch.trim().toLocaleLowerCase();
+    return [...projects]
+      .filter((project) => !query || (project.name || '').toLocaleLowerCase().includes(query))
+      .sort((a, b) => sortOrder === 'recent'
+        ? new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        : sortOrder === 'name-asc'
+          ? a.name.localeCompare(b.name)
+          : b.name.localeCompare(a.name));
+  });
 
   let libraryError = $state<string | null>(null);
 
@@ -87,6 +102,19 @@
 
   function createFromTemplate(index: number) { return createProject(houseTemplates[index].create); }
   function newProject() { return createProject(() => createDefaultProject('Untitled Project')); }
+
+  async function createFromBrief(value: { name: string; requirements: DesignRequirements }) {
+    await withLibraryError(async () => {
+      const project = await openProject(() => {
+        const created = createDefaultProject(value.name);
+        created.designRequirements = value.requirements;
+        return created;
+      }, 'new', openingLifetime.signal);
+      if (!project) return;
+      showBriefDialog = false;
+      goto(resolve(`/editor?id=${encodeURIComponent(project.id)}`));
+    });
+  }
 
   /** The last copy Duplicate made: named in a status line and outlined in the list. */
   let duplicatedId = $state<string | null>(null);
@@ -165,19 +193,23 @@
 
 {#if restoreOpen}<LibraryRestoreDialog file={restoreFile} onclose={() => restoreOpen = false} onrestored={afterRestore} />{/if}
 {#if packageOpen}<ProjectPackageDialog onclose={() => packageOpen = false} onimported={afterRestore} />{/if}
+{#if showBriefDialog}<DesignBriefDialog onclose={() => showBriefDialog = false} oncreate={createFromBrief} />{/if}
 
-<div class="min-h-screen bg-gray-50">
+<div class="min-h-screen bg-[#f4f5f3]">
   <!-- Header -->
-  <div class="bg-gradient-to-r from-slate-800 to-slate-700 shadow-sm">
-    <div class="max-w-5xl mx-auto px-6 py-5 flex flex-wrap gap-4 items-center justify-between">
-      <div>
-        <h1 class="text-2xl font-bold text-white">{$t('library.title')}</h1>
-        <p class="text-sm text-white/50 mt-0.5">{loading ? $t('library.loading') : $t(projects.length === 1 ? 'library.countOne' : 'library.countMany', { count: projects.length })}</p>
+  <div class="border-b border-slate-200 bg-[#fbfbf9]">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-6 py-5">
+      <div class="flex items-center gap-3">
+        <img src="/spaceforge-mark.svg" alt="" class="h-10 w-10" />
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight text-slate-900">SpaceForge</h1>
+          <p class="mt-0.5 text-xs text-slate-500">{$t('spaceforge.brand')}</p>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2">
         <button
           onclick={() => showTemplateModal = true}
-          class="px-4 py-2.5 bg-white/10 text-white rounded-lg hover:bg-white/20 font-medium text-sm transition-all flex items-center gap-2 border border-white/20"
+          class="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
           {$t('library.templates')}
@@ -185,16 +217,20 @@
         <button
           bind:this={newProjectButton}
           onclick={newProject}
-          class="px-5 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold text-sm shadow-lg shadow-blue-500/25 transition-all hover:shadow-blue-500/40 flex items-center gap-2"
+          class="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {$t('library.new')}
+        </button>
+        <button onclick={() => showBriefDialog = true} class="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-800 transition-colors hover:bg-indigo-100">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M8 12h8M12 8v8"/></svg>
+          {$t('spaceforge.dashboard.aiCreate')}
         </button>
       </div>
     </div>
   </div>
 
-  <div class="max-w-5xl mx-auto px-6 py-8">
+  <div class="mx-auto max-w-6xl px-6 py-8">
     {#if duplicating}<p role="status" class="mb-4 text-sm text-gray-500">{$t('library.duplicating')}</p>
     {:else}
       {@const copy = projects.find(project => project.id === duplicatedId)}
@@ -210,6 +246,22 @@
       </div>
     </div>
     <LibraryStorageNote active={projects.length > 0 && !libraryError} />
+    {#if projects.length > 0}
+      <div class="mb-4 flex flex-wrap gap-3">
+        <label class="min-w-52 flex-1">
+          <span class="sr-only">{$t('spaceforge.dashboard.search')}</span>
+          <input bind:value={projectSearch} type="search" placeholder={$t('spaceforge.dashboard.search')} class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+        </label>
+        <label>
+          <span class="sr-only">{$t('spaceforge.dashboard.sort')}</span>
+          <select bind:value={sortOrder} aria-label={$t('spaceforge.dashboard.sort')} class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
+            <option value="recent">{$t('spaceforge.dashboard.recent')}</option>
+            <option value="name-asc">{$t('spaceforge.dashboard.nameAsc')}</option>
+            <option value="name-desc">{$t('spaceforge.dashboard.nameDesc')}</option>
+          </select>
+        </label>
+      </div>
+    {/if}
     {#if libraryError}
       <div role="alert" bind:this={libraryAlert} class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
         <p>{projectServiceMessage(libraryError, $locale)}</p>
@@ -237,9 +289,11 @@
           </button>
         </div>
       </div>
+    {:else if visibleProjects.length === 0}
+      <p class="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500">{$t('spaceforge.dashboard.noMatches')}</p>
     {:else}
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {#each projects as project (project.id)}
+        {#each visibleProjects as project (project.id)}
           <div class="group bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-gray-300 transition-all duration-200 relative {project.id === duplicatedId ? 'ring-2 ring-blue-400' : ''}">
             <!-- Thumbnail -->
             <a href={resolve(`/editor?id=${encodeURIComponent(project.id)}`)} aria-label={$t('library.openName', { name: project.name || $t('library.untitled') })} class="block">

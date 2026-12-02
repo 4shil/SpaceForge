@@ -24,6 +24,7 @@
   import PropertiesEmpty from '$lib/components/sidebar/PropertiesEmpty.svelte';
 
   let showLayers = $state(false);
+  let showSpaceForgePanel = $state(false);
   import FloorPlanCanvas from '$lib/components/editor/FloorPlanCanvas.svelte';
   import AlignmentToolbar from '$lib/components/editor/AlignmentToolbar.svelte';
   import UndoHistoryPanel from '$lib/components/editor/UndoHistoryPanel.svelte';
@@ -31,6 +32,7 @@
   import ElevationView from '$lib/components/editor/ElevationView.svelte';
   import PrintLayout from '$lib/components/editor/PrintLayout.svelte';
   import OnboardingTooltip from '$lib/components/OnboardingTooltip.svelte';
+  import SpaceForgeWorkspacePanel from '$lib/components/SpaceForgeWorkspacePanel.svelte';
 
   let commandPaletteOpen = $state(false);
   let printOpen = $state(false);
@@ -234,7 +236,8 @@
 
 {#if ready}
   <div class="h-screen flex flex-col overflow-hidden">
-    <TopBar onToggleLayers={() => showLayers = !showLayers} layersOpen={showLayers} onToggleHistory={toggleHistory} historyOpen={showUndoHistory} />
+    <TopBar onToggleLayers={() => showLayers = !showLayers} layersOpen={showLayers} onToggleHistory={toggleHistory} historyOpen={showUndoHistory}
+      onToggleAssistant={() => showSpaceForgePanel = !showSpaceForgePanel} assistantOpen={showSpaceForgePanel} />
     <!-- Keep canvas/viewer controls beneath toolbar menus and project dialogs. -->
     <div class="flex flex-1 overflow-hidden isolate">
       {#if mode === '2d'}
@@ -267,6 +270,9 @@
         {/if}
         <PropertiesTab />
       </div>
+      {#if showSpaceForgePanel}
+        <SpaceForgeWorkspacePanel onclose={() => showSpaceForgePanel = false} />
+      {/if}
       {#if showLayers && mode === '2d'}
         <LayersPanel />
       {/if}

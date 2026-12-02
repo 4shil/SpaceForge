@@ -4,6 +4,12 @@ Choose **Download project package** from the web editor's Export menu, or **Expo
 
 This format carries the current edited plan and its attachments. Full-library backups remain the separate format for all web projects and version histories. Raw iPhone capture datasets remain separate; a dataset with an edited `plan.json` cannot silently reopen the older `room.json`.
 
+SpaceForge adds an optional web-only `designRequirements` object to the native web project. It
+contains the user-authored brief and guided preferences, not AI output or a generated layout. The
+field is retained in `web.json` and survives normal project validation/save round trips; native
+RoomPlan exports do not include it. The package remains version 1 and older web readers retain the
+unknown field when they preserve the web project.
+
 ## Contents
 
 A flat, versioned package has these entries:

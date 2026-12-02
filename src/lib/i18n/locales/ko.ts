@@ -1,4 +1,7 @@
+import { en } from './en';
+
 export const ko = {
+  ...en,
   "settings.title": "설정",
   "settings.close": "설정 닫기",
   "settings.tabProject": "프로젝트",
