@@ -69,5 +69,29 @@ orchestration.
   Browser persistence contains only provider/model preferences and chat text. No API key enters
   project files, exports or browser storage.
 - `submit_requirements` validates the version-1 brief and applies it through
-  `updateDesignRequirements` as a single undoable metadata update. Geometry tools remain read-only;
-  layout generation, candidate geometry and visual correction belong to later phases.
+  `updateDesignRequirements` as a single undoable metadata update. The read-only assistant does not
+  mutate geometry. The separate Phase 3 generation panel consumes the saved brief and creates local
+  candidate geometry; see below.
+
+## Phase 3 generation
+
+- `src/lib/models/layoutCandidate.ts` defines version-2 integer-centimetre candidates, a bounded
+  deterministic row-grid search, hard geometric validation and native project conversion. It is
+  CPU-only TypeScript; no Python service, OR-Tools dependency or paid AI call is required.
+- Candidate rooms are non-overlapping rectangles arranged as a small number of rows. Shared
+  boundaries are atomized and deduplicated into native wall segments. Doors connect shared
+  boundaries needed for entrance reachability; exterior windows attach to suitable exterior
+  segments. `resolveRooms` verifies converted native loops and labels.
+- Saved rectangular plot dimensions are treated as the whole usable envelope with no setbacks.
+  This is explicitly marked because there is no native plot object. Room minimums not supplied by
+  the user are configurable heuristics, not regulations.
+- `src/lib/utils/layoutTransactions.ts` accepts only a candidate based on the current active
+  project/floor revision. It waits for an active undo gesture, converts and validates a copy, then
+  commits through `applyExternalProject` as one undoable edit. Stale or non-empty floor proposals
+  are rejected; discarding leaves the live project untouched.
+- UI wiring is in `src/lib/components/SpaceForgeWorkspacePanel.svelte`. Candidate previews are SVG
+  drawings of actual proposed room/wall/opening geometry. Applying exposes native geometry to the
+  existing 2D and 3D renderers; there is no separate candidate Three.js preview yet.
+- This is a bounded row-grid strategy search, not a complete CP-SAT solver. It returns infeasibility
+  for requests it cannot fit, supports up to 18 spaces and at most three candidates, and makes no
+  construction/code compliance claim. Phase 4 owns scoring and broader optimization.

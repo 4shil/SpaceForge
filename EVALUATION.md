@@ -50,3 +50,12 @@ independently computed area/connectivity from the fixture. Preserve traces after
 credentials and image bytes. Measure latency and provider-reported or estimated tokens per request.
 Keep deterministic schema/geometry tests separate from live provider evaluations. No accuracy,
 latency, token or cost score has been measured for Phase 2.
+
+## Phase 3 deterministic geometry fixtures
+
+`tests/layout-generation.test.ts` and `tests/browser/spaceforge-generation.spec.ts` cover a
+12 x 10 m one-bedroom brief, a 15 x 12 m three-bedroom brief, undersized and missing-dimension
+infeasibility, required-room preservation, candidate validation, native room-loop conversion,
+discard, acceptance, stale revisions and one-step undo/redo. These are correctness tests, not a
+benchmark or an aesthetic evaluation. Solver timeout, explored layout count and seed are included in
+candidate diagnostics. No benchmark score or construction validity claim is inferred from fixtures.

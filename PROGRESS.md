@@ -131,3 +131,49 @@ phone viewport benchmark passed; the optional cross-browser matrix was still run
 failures at report finalization. Local `main` is synchronized. Live API verification remains pending
 because credentials and a spending budget were not provided. The full suite retains two unchanged
 upstream `tests/skill-examples.test.ts` failures.
+
+## Phase 3 — Agentic floor plan generation
+
+- [x] Started from current `main` at `38eb262`, which includes Phase 2 PRs #6 and #7. Inspected but
+  did not merge divergent `phase/02-ai-context` Phase 3 code; its old generator and AI modules were
+  incompatible with current requirements/context contracts.
+- [x] Added version-2 `LayoutCandidate` contracts and a CPU-only deterministic integer-centimetre
+  row-grid constraint search. It generates up to three balanced/compact/privacy candidates, checks
+  minimum room dimensions, rectangle overlap, envelope, shared boundaries, wall loops, opening
+  host/clearance, entrance and door-graph reachability, with cancellation and bounded timeout.
+- [x] Added native conversion to stable-ID walls, detected room metadata, doors and exterior
+  windows. `readProject` and `resolveRooms` verify conversion; required rooms are checked against
+  saved requirements before acceptance.
+- [x] Added stale revision/floor rejection and a store-owned one-step accept transaction. The
+  generation panel supports generation, candidate preview/selection, cancellation, apply and
+  discard without touching the live project until acceptance.
+- [x] Added deterministic unit tests and browser coverage for 12 x 10 m one-bedroom and 15 x 12 m
+  three-bedroom briefs, infeasibility, preview/discard/apply, 2D/3D switching, save/reload and JSON
+  export.
+
+Validation on Windows 11 / Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed with 0 Svelte errors/warnings; existing SvelteKit alias/tsconfig
+  notices remain.
+- `npm.cmd test -- tests/layout-generation.test.ts` — passed 11/11.
+- Focused schema/generation/localization command — passed 36/36.
+- `npm.cmd test` — 2,112 passed, 2 failed across 218 files. Both failures are the inherited
+  `tests/skill-examples.test.ts` checks for `docs/skills/openplan3d-plan-authoring/SKILL.md`, already
+  recorded in the Phase 0 baseline. No other unit test failed.
+- `NODE_ENV=production npm.cmd run build` — passed; upstream alias/tsconfig and large-chunk notices
+  remain.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-generation.spec.ts --project=chromium` —
+  passed 1/1 after rebuilding. It applies generated geometry, verifies actual room context, toggles
+  2D/3D, reloads the saved project, and confirms exported native walls/doors/windows.
+- Generation, Phase 2 assistant and Phase 1 workspace Chromium tests — passed 3/3.
+- No live API requests were made; generation is deterministic and does not require provider
+  credentials.
+
+The preview is actual proposed editable geometry, not a rendered image plan. The solver treats the
+saved rectangular plot dimensions as the usable envelope with zero setbacks; OpenPlan3D has no
+native plot object. It is a bounded row-grid search, not a complete CP-SAT optimizer, and does not
+certify accessibility, egress, local code or construction suitability.
+
+Phase 3 is proposed in [PR #8](https://github.com/4shil/SpaceForge/pull/8), targeting `main` from
+`phase/03-generation`. The live PR records required CI and merge status. Do not push or merge
+directly to `main`.

@@ -77,9 +77,11 @@ do not repeat completed audits unless new code changes the finding.
   `src/lib/utils/spatialGraph.ts`. Use the live editor store and verified geometry helpers. Plot
   boundaries are unavailable unless explicitly represented; do not infer them from the brief.
 - Phase 2 tools are read-only except `submit_requirements`, which validates brief metadata through
-  a store-owned one-step update. Do not add geometry mutation or layout generation until Phase 3.
-- Stage AI edits on a candidate project, validate them, and apply accepted changes through
-  store-owned operations as one undo step. Never mutate a subscribed project snapshot directly.
+  a store-owned one-step update. Phase 3 generation is deterministic and candidate-only; do not add
+  model-authored geometry mutation or general AI write tools without a later phase contract.
+- Stage generated geometry on a versioned `LayoutCandidate`, validate it, and apply accepted
+  changes through store-owned operations as one undo step. Never mutate a subscribed project
+  snapshot directly; use `$state.snapshot` before cloning Svelte state.
 - Preserve unknown project fields and keep new serialized fields optional. Update validation and
   package format documentation for any data model change.
 - Validate tool inputs and outputs; use stable object IDs; bound timeouts, retries, tool calls,
@@ -95,3 +97,16 @@ do not repeat completed audits unless new code changes the finding.
   unless the task requires it. Use focused tests and preserve synthetic fixtures.
 - Work on `phase/*` branches. Never push or merge directly to `main`; use a reviewed PR and honor
   branch protection. Keep commits meaningful and follow `CONTRIBUTING.md`.
+
+## Phase 3 generation
+
+- `src/lib/models/layoutCandidate.ts` owns the bounded integer-centimetre generator, hard validator,
+  and conversion to native walls, rooms, doors and windows. `src/lib/utils/layoutTransactions.ts`
+  validates revision and active floor, waits for any open undo gesture, then commits one store edit.
+- The rectangular plot brief is an assumed usable building envelope with no setbacks; it is not a
+  native surveyed plot. Keep that disclosure visible. Room sizes are defaults unless the brief
+  supplies minimums. Do not describe plans as code-compliant or construction-certified.
+- Run `tests/layout-generation.test.ts` for candidate, topology and undo invariants. Rebuild before
+  Playwright (`tests/browser/spaceforge-generation.spec.ts`) because browser tests serve `build/`.
+- Solver scope is a bounded deterministic row-grid search, not OR-Tools or a general optimizer.
+  Keep timeout/space bounds and report infeasibility rather than dropping required rooms.

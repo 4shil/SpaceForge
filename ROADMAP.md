@@ -11,13 +11,20 @@
 | 6 — Editing and content | Conversation edits, furnishing and templates | All edits transactional and undoable |
 | 7 — Evaluation and release | Benchmark, stabilization, compatibility and v1.0.0 | No certification claim |
 
-Phase exits require reviewable artifacts and repeatable validation. No future phase should be
-implemented as part of Phase 0.
+Phase exits require reviewable artifacts and repeatable validation. Do not implement later phases
+while completing an earlier one.
 
 ## Phase 2 status
 
-Phase 2 is implemented on `phase/02-ai-context`, based on the recovered unpublished Phase 1 tip.
+Phase 2 is implemented on `phase/02-ai-context-completion`, based on merged main.
 The server-backed OpenAI-compatible assistant, requirements understanding, read-only project tools,
 optional reference-image input and geometry-derived room graph are in place. Native Gemini API
-support, geometry mutation, solver-driven layout generation and visual self-correction remain later
-work. Validation and live-provider status are in `PROGRESS.md` and `PHASE_2_REPORT.md`.
+support, model-authored geometry mutation and visual self-correction remain later work. Validation
+and live-provider status are in `PROGRESS.md` and `PHASE_2_REPORT.md`.
+
+## Phase 3 status
+
+Phase 3 adds a bounded deterministic TypeScript layout search, versioned candidates, hard geometry
+checks, native conversion and transactional acceptance. It does not add model-authored geometry
+calls or the Phase 4 quality scorer. See `PHASE_3_REPORT.md` and `PROGRESS.md` for validation and
+publication status.
