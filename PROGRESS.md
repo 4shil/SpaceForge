@@ -201,5 +201,5 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   saturation passed in the bounded run. Cross-browser failures and known analysis limitations are
   documented in `PHASE_4_REPORT.md`.
 - [x] Published implementation commit `390ff96` on `phase/04-optimization` and opened PR #9:
-  https://github.com/4shil/SpaceForge/pull/9. GitHub reported no checks for the exact PR head at
-  the time of inspection. The PR remains open because `AGENTS.md` prohibits merging to `main`.
+  https://github.com/4shil/SpaceForge/pull/9. GitHub reported no workflow or check runs for the
+  phase branch at final inspection. The PR remains open because `AGENTS.md` prohibits merging to `main`.
