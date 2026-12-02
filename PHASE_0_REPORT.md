@@ -4,14 +4,16 @@
 
 This checkout was already OpenPlan3D; no clone or history replacement was needed. Initial HEAD was
 `6ead7b5` (`Merge pull request #165 from laanlabs/integration/nov29`), on `main`, with a clean
-working tree. The current branch is `phase/00-foundation`. `upstream` points to
+working tree. The Phase 0 branch was `phase/00-foundation`; final report updates are on
+`phase/00-report-final`. `upstream` points to
 `https://github.com/laanlabs/openPlan3D.git`; `origin` points to `https://github.com/4shil/SpaceForge.git`.
 Authenticated account `4shil` had repo/workflow scopes; the target did not exist and was created as
 public at [github.com/4shil/SpaceForge](https://github.com/4shil/SpaceForge). The upstream commit
 history is retained. Remote `main` points to upstream base `6ead7b5`; the phase branch was pushed.
-Commit `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7` contains the Phase 0 docs and screenshots. PR
-[#1](https://github.com/4shil/SpaceForge/pull/1) is open against `main`. Its build job passed;
-browser and benchmark jobs are still running. Merge status: pending required checks and PR merge.
+Commits `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7` (foundation docs/screenshots) and
+`bafb97de8f69ac3bc0c2562a0b88f093707276bd` (validation/PR status) are in PR
+[#1](https://github.com/4shil/SpaceForge/pull/1). PR #1 merged on 2026-12-01 as merge commit
+`5bfc112a74957e5b0a415a5c43a17619f19357b6`. Local `main` was fast-forwarded to `origin/main`.
 
 Upstream is MIT licensed. `LICENSE` credits theLodgeStudio (2026); retain the file and attribution.
 The upstream `package.json` and `package-lock.json` establish npm. `.nvmrc` requires Node 24. The
@@ -140,12 +142,18 @@ reported `License notice changed: furniture-kit`. The PR's Linux build job passe
 `audit:gate`, `npm test`, `npm run check`, and `npm run build`; this confirms those local failures
 do not reproduce in CI. The desktop and phone-viewport benchmark jobs passed without producing
 Phase 0 performance claims. A first browser attempt failed before launch because pinned Chromium was
-missing; after installation, all 35 selected browser tests passed. The remote browser matrix is
-still pending.
+missing; after installation, all 35 selected browser tests passed. Hosted CI run `46715444342`
+passed all 28 jobs. Report-update run `46716440964` initially had one Chromium shard failure and two
+WebKit shards canceled at the workflow failure limit; rerunning failed/canceled jobs passed and the
+workflow completed with 28/28 successful jobs. The Linux build passed catalog, audit, type, unit
+and production build checks; desktop/phone benchmarks and Chromium/Firefox/WebKit browser shards
+also passed. The initial Chromium issue was a `viewer-object-editing` pixel-change timeout; a wall
+double-click test passed on retry. Neither reproduced on rerun. No application code changed, so
+these are recorded as upstream intermittent browser failures. No Phase 0 performance claims are
+made from the CI benchmark jobs.
 
 ## Outstanding work and readiness
 
-Remaining: monitor the PR's browser/benchmark jobs and merge through the PR using a merge commit if
-all required checks and branch rules permit. Direct pushes/merges to `main` remain prohibited. PR
-URL and initial Phase 0 commit hash are recorded above. Phase 1 is ready after CI succeeds and the
-documented Windows-only baseline differences are understood.
+Phase 0 is complete. PR #1 is merged with a merge commit; all hosted checks passed after rerunning
+the intermittent browser failures. Direct pushes/merges to `main` remain prohibited. Phase 1 is
+ready, with Windows-only local check differences and upstream browser flakes documented.
