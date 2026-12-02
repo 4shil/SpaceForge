@@ -21,8 +21,9 @@ Phase 4 adds transient, explainable candidate analysis in `src/lib/models/layout
 best-feasible row-grid search per balanced, compact and privacy strategy. The paired 30-case benchmark
 showed 59.76 vs 58.00 mean score with roughly double search time in one run; it does not establish a
 statistically reliable or human-rated design gain. Candidate overlays are only in the proposal
-preview, and existing edited projects show native detected room facts. PR #9 is open; check
-`PHASE_4_REPORT.md` for current CI evidence and why it was not merged.
+preview, and existing edited projects show native detected room facts. PR #9 is the Phase 4 review;
+check its live status and `PHASE_4_REPORT.md` for local validation evidence. A merge to `main` can
+trigger public Firebase App Hosting deployment; verify rollout and production smoke checks.
 
 The available runtime is Node 26.13.1 while `.nvmrc` specifies Node 24. No live provider credentials
 or spending budget were provided. Read `PROGRESS.md` and `PHASE_4_REPORT.md` for current validation,

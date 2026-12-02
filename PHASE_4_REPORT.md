@@ -76,11 +76,10 @@ candidates passed the Phase 3 validator; six briefs were infeasible and remain i
   remain.
 - `NODE_ENV=production npm.cmd run build`: passed after the final search and UI updates. Existing
   SvelteKit configuration notices and the upstream large-client-chunk warning remain.
-- Full suite `npm.cmd test -- --maxWorkers=4`: 2,118 passed and 2 failed across 220 files / 2,120
-  tests. Both are the recorded inherited `tests/skill-examples.test.ts` checks: expected SKILL.md
-  frontmatter and inline example markers are absent. An unbounded full run once also timed out the
-  unrelated Portuguese undo-message test under 220-worker contention; the bounded full rerun passed
-  that test. No Phase 4 test failed.
+- Full suite `npm.cmd test -- --maxWorkers=4`: 2,120 passed across 220 files. The first Windows run
+  exposed two LF-only assumptions in `tests/skill-examples.test.ts`; its fixture reader now normalizes
+  CRLF to LF. The focused 6-test file and full suite pass. A prior unbounded run also timed out the
+  unrelated Portuguese undo-message test under worker contention; the bounded run passed it.
 - Local `npm.cmd run audit:gate` could not execute its child process because the Windows Node
   environment exposes `npm.cmd`, while the gate calls `spawnSync('npm')`; this is a runner limitation,
   not an audit finding. The corresponding Linux CI gate passed on the Phase 3 baseline.
@@ -130,12 +129,13 @@ passes. Review the exact-tip PR checks before merge; do not describe the entire 
 ## Git publication
 
 - Base: `b6c79b1d9722377bd304da57e1e50b4b8e72c329` (Phase 3 PR #8 merge).
-- Phase branch: `phase/04-optimization`; implementation commit `390ff96c63f58ac60366d083ea66c8985c57e9b8`. Follow-up commits record PR, CI and merge-policy status.
-- PR #9: https://github.com/4shil/SpaceForge/pull/9 (open; base `main`, head branch `phase/04-optimization`).
-- GitHub returned no workflow runs or check runs for the phase branch during final inspection. The
-  PR is mergeable and `main` has no branch protection configured, but `AGENTS.md` explicitly says not to
-  merge or push to `main` because merging deploys the public site. The PR is therefore left open;
-  no merge or protection bypass was performed.
+- Phase branch: `phase/04-optimization`; implementation commit `390ff96c63f58ac60366d083ea66c8985c57e9b8`.
+- PR #9: https://github.com/4shil/SpaceForge/pull/9 (base `main`, head branch `phase/04-optimization`).
+- At this report revision GitHub had no workflow runs or check runs for the phase branch. `main` has
+  no branch protection configured. Local Svelte check, full unit suite and production build passed;
+  the focused generation browser test passed earlier in Phase 4. The PR status is available at the
+  live link above. Merging to `main` can trigger a public Firebase App Hosting rollout; verify the
+  rollout and production smoke checks after merge.
 - GitHub PR creation via the connector returned 403 and `gh pr create` returned missing SHA errors
   despite the exact compare being one commit ahead. The PR was successfully created with GitHub's
   authenticated REST API after verifying the compare (`main...phase/04-optimization`: one commit

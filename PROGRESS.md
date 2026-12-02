@@ -196,10 +196,10 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   generation and 30-case benchmark suites passed 15/15 tests.
 - [x] `npm.cmd run check` passed with zero Svelte diagnostics; production build passed; Chromium
   generation/analysis workflow passed 1/1 and captured 1366×768 / 1920×1080 screenshots.
-- [x] Full suite with `--maxWorkers=4`: 2,118 passed and 2 inherited `skill-examples.test.ts`
-  assertions failed across 220 files. The transient undo-message timeout seen with default worker
-  saturation passed in the bounded run. Cross-browser failures and known analysis limitations are
-  documented in `PHASE_4_REPORT.md`.
+- [x] Full suite with `--maxWorkers=4`: 2,120 passed across 220 files. A Windows CRLF mismatch in
+  `tests/skill-examples.test.ts` was fixed by normalizing fixture text before assertions; focused and
+  full suites pass. Cross-browser history and analysis limitations are documented in
+  `PHASE_4_REPORT.md`.
 - [x] Published implementation commit `390ff96` on `phase/04-optimization` and opened PR #9:
-  https://github.com/4shil/SpaceForge/pull/9. GitHub reported no workflow or check runs for the
-  phase branch at final inspection. The PR remains open because `AGENTS.md` prohibits merging to `main`.
+  https://github.com/4shil/SpaceForge/pull/9. GitHub reports no workflow/check runs for the branch;
+  `AGENTS.md` now permits a reviewed merge commit after validation and required checks.
