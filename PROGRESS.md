@@ -196,7 +196,7 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   generation and 30-case benchmark suites passed 15/15 tests.
 - [x] `npm.cmd run check` passed with zero Svelte diagnostics; production build passed; Chromium
   generation/analysis workflow passed 1/1 and captured 1366×768 / 1920×1080 screenshots.
-- [x] Full suite with `--maxWorkers=4`: 2,120 passed across 220 files. A Windows CRLF mismatch in
+- [x] Full suite `npm test`: 2,121 passed across 220 files. A Windows CRLF mismatch in
   `tests/skill-examples.test.ts` was fixed by normalizing fixture text before assertions; focused and
   full suites pass. Cross-browser history and analysis limitations are documented in
   `PHASE_4_REPORT.md`.
@@ -204,3 +204,9 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   https://github.com/4shil/SpaceForge/pull/9. Reopening the PR queued the GitHub `Web checks`
   workflow after the initial push did not. `AGENTS.md` now permits a reviewed merge commit after
   validation and required checks.
+- [x] Exact-head browser traces confirmed inherited provider-settings assertions targeted the old
+  browser-key UI. Updated those tests to the server-session contract and corrected blocked-storage
+  removal so it clears in-memory preferences after server credentials are removed. Focused
+  Chromium browser coverage passed 6/6; `tests/aiKeys.test.ts` passed 6/6; Svelte check and
+  production build passed. Local Firefox/WebKit runs could not start because those browser
+  executables are not installed. New exact-head CI must pass before any merge.

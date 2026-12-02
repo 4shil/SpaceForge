@@ -15,7 +15,9 @@ and store-owned commits as one undo step. Phase 3 candidate generation and conve
 `src/lib/models/layoutCandidate.ts`; acceptance uses `src/lib/utils/layoutTransactions.ts`. The
 solver is bounded deterministic TypeScript row-grid search, not OR-Tools. Browser projects live in
 IndexedDB. Provider credentials remain server-only; no paid AI calls have been made. Work on phase
-branches and use reviewed PRs; do not push or merge directly to `main`.
+branches and use reviewed PRs; never push directly to `main`. A reviewed PR may merge to `main`
+with a merge commit after validation and required CI checks pass. Merging can deploy publicly through
+Firebase App Hosting; confirm the rollout and production smoke checks afterward.
 
 Phase 4 adds transient, explainable candidate analysis in `src/lib/models/layoutAnalysis.ts` and
 best-feasible row-grid search per balanced, compact and privacy strategy. The paired 30-case benchmark

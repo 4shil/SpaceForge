@@ -41,6 +41,13 @@ describe('provider settings', () => {
     expect(get((await import('../src/lib/stores/aiKeys')).openAISettings)).toEqual({ apiKey: '', baseUrl: 'https://api.openai.com/v1', model: '', provider: 'openai' });
     expect(localStorage.getItem('o3d_openai_key')).toBeNull();
   });
+  it('clears in-memory provider preferences even when browser storage blocks removal', async () => {
+    const settings = await import('../src/lib/stores/aiKeys');
+    settings.saveOpenAISettings({ apiKey: '', baseUrl: 'https://custom.example/v1', model: 'fixture', provider: 'custom' });
+    vi.mocked(localStorage.removeItem).mockImplementation(() => { throw new DOMException('Denied', 'SecurityError'); });
+    expect(() => settings.removeOpenAISettings()).not.toThrow();
+    expect(get(settings.openAISettings)).toEqual({ apiKey: '', baseUrl: 'https://api.openai.com/v1', model: '', provider: 'openai' });
+  });
   it('loads safely when local storage is corrupt or unavailable', async () => {
     localStorage.setItem('o3d_openai_settings', 'bad-json');
     expect(get((await import('../src/lib/stores/aiKeys')).openAISettings).apiKey).toBe('');

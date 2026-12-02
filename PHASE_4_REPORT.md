@@ -76,7 +76,8 @@ candidates passed the Phase 3 validator; six briefs were infeasible and remain i
   remain.
 - `NODE_ENV=production npm.cmd run build`: passed after the final search and UI updates. Existing
   SvelteKit configuration notices and the upstream large-client-chunk warning remain.
-- Full suite `npm.cmd test -- --maxWorkers=4`: 2,120 passed across 220 files. The first Windows run
+- Full suite `npm test`: 2,121 passed across 220 files after adding the blocked-storage cleanup
+  regression. The first Windows run
   exposed two LF-only assumptions in `tests/skill-examples.test.ts`; its fixture reader now normalizes
   CRLF to LF. The focused 6-test file and full suite pass. A prior unbounded run also timed out the
   unrelated Portuguese undo-message test under worker contention; the bounded run passed it.
@@ -92,24 +93,24 @@ candidates passed the Phase 3 validator; six briefs were infeasible and remain i
   overlays, discard/apply, 2D/3D, save/reload and export; screenshots were captured at 1366×768 and
   1920×1080.
 
-## Existing cross-browser CI failures
+## CI failure investigation and follow-up
 
-Compared Phase 2 PR #6 run `46898539719` with Phase 3 PR #8 run `46909985242` using GitHub Actions job
-records and logs. Both runs have the same inherited settings/localization expectation failures:
+The exact-head PR #9 browser runs reproduced the old settings/localization failures also recorded
+for PRs #6 and #8. The traces showed that tests still expected provider selection inside the 3D
+render panel, a browser-side Gemini key, and an `OpenAI model` settings field. Phase 2 replaced those
+controls with server-held credentials, a server-session model field, and a 3D render panel that
+explains server setup. The specs now assert those current behaviors and still verify the secret is
+masked, omitted from the settings response and browser storage, and no provider request occurs while
+editing settings.
 
-- `ai-panel-localization.spec.ts` waits for an OpenAI button in the Portuguese 3D viewer and times
-  out after 180 seconds.
-- `ai-provider.spec.ts` cannot find the old `OpenAI model` input at desktop and phone sizes.
-- `blocked-storage.spec.ts` cannot find the old browser-side Gemini key field with placeholder
-  `AIza...`.
-- `localization.spec.ts` waits for the old Portuguese `Save OpenAI settings` button.
-- `languages.spec.ts` waits for the old German provider base-URL field.
-
-These failures align with the newer server-held credential settings contract: the old tests still
-expect direct browser provider-key fields and legacy AI render controls. They are inherited and
-their assertions were not weakened. The required Phase 3 build and unit checks passed; aggregate
-cross-browser check failed on these existing browser specs. The local Phase 4 Chromium feature flow
-passes. Review the exact-tip PR checks before merge; do not describe the entire CI matrix as green.
+The blocked-storage browser scenario also found an application defect: removing the server setting
+failed to clear in-memory preferences when localStorage threw `SecurityError`. `removeOpenAISettings`
+now clears memory even if browser persistence is unavailable, and a unit regression test covers it.
+Focused Chromium coverage for the updated provider, localized camera panel and blocked-storage
+scenarios passed 6/6 after a fresh production build. Local Firefox/WebKit executables are not
+installed in this Windows environment, so those local runs could not start; GitHub Actions on the
+new PR head must provide the full cross-browser result. Do not call the matrix green before those
+checks finish.
 
 ## Screenshots
 
@@ -131,12 +132,12 @@ passes. Review the exact-tip PR checks before merge; do not describe the entire 
 - Base: `b6c79b1d9722377bd304da57e1e50b4b8e72c329` (Phase 3 PR #8 merge).
 - Phase branch: `phase/04-optimization`; implementation commit `390ff96c63f58ac60366d083ea66c8985c57e9b8`.
 - PR #9: https://github.com/4shil/SpaceForge/pull/9 (base `main`, head branch `phase/04-optimization`).
-- GitHub did not report branch protection or required status checks for `main`. The first PR update
-  did not queue Actions; reopening the PR queued the configured `Web checks` workflow, including
-  build, browser and benchmark jobs. Confirm the run corresponds to the final PR head at the live link
-  above. Local Svelte check, full unit suite and production build passed; the focused generation
-  browser test passed earlier in Phase 4. Merging to `main` can trigger a public Firebase App Hosting
-  rollout; verify the rollout and production smoke checks after merge.
+- GitHub does not report branch protection for `main`. The configured `Web checks` workflow includes
+  build, browser and benchmark jobs. Earlier exact-head runs passed build/unit/audit/benchmark checks
+  but failed browser shards on the stale settings expectations described above. The updated branch
+  must pass CI before merge. Repository evidence in `apphosting.yaml`, Firebase hosting configuration
+  and deployment history shows that merging to `main` can trigger a public Firebase App Hosting
+  rollout; verify the rollout and production smoke checks after the authorized merge.
 - GitHub PR creation via the connector returned 403 and `gh pr create` returned missing SHA errors
   despite the exact compare being one commit ahead. The PR was successfully created with GitHub's
   authenticated REST API after verifying the compare (`main...phase/04-optimization`: one commit
