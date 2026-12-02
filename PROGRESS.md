@@ -125,7 +125,9 @@ verify the audit in CI.
   evaluation prompts, API configuration docs, and Phase 2 report.
 
 Phase 2 completion is based on `origin/main` at `acb354b` and published on
-`phase/02-ai-context-completion`. [PR #6](https://github.com/4shil/SpaceForge/pull/6) is open against
-`main`; its required `build` check is queued. Live API verification remains pending because
-credentials and a spending budget were not provided. The full suite retains two unchanged upstream
-`tests/skill-examples.test.ts` failures.
+`phase/02-ai-context-completion`. [PR #6](https://github.com/4shil/SpaceForge/pull/6) merged to
+`main` with merge commit `080e8a5679138eca4df27866b8602f81198937c7`. Its required `build` check and
+phone viewport benchmark passed; the optional cross-browser matrix was still running with no
+failures at report finalization. Local `main` is synchronized. Live API verification remains pending
+because credentials and a spending budget were not provided. The full suite retains two unchanged
+upstream `tests/skill-examples.test.ts` failures.
