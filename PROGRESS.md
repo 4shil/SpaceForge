@@ -110,6 +110,19 @@ base (`websocket-driver@0.8.3`, `websocket-extensions@0.3.0`); no audit exceptio
 Windows cannot run `npm run audit:gate` because its script invokes `npm` without the `.cmd` suffix;
 verify the audit in CI.
 
+The refreshed PR #3 CI exposed an orbit-test drag starting where viewer controls can intercept it;
+the matching WebKit shard was canceled while installing system dependencies on a cold Ubuntu runner.
+Moved the test drag to the open canvas center and interpolated pointer movement, and raised only
+WebKit browser-job timeout to 30 minutes. On Windows / Node 26.13.1:
+
+- `NODE_ENV=production npm.cmd run build` — passed.
+- `npm.cmd run check` — passed with 0 Svelte diagnostics.
+- `npm.cmd audit --audit-level=high` — passed with 0 vulnerabilities.
+- `npm.cmd run test:browser -- tests/browser/viewer-object-editing.spec.ts --project=chromium --grep "selected item drags"` — passed, 1/1.
+
+Full CI for the fix is pending; do not merge until it passes and the PR review requirement is
+satisfied.
+
 ## Phase 2 — AI and context
 
 - [x] Added a compact active-floor context builder in native XY centimetres, with bounded geometry
