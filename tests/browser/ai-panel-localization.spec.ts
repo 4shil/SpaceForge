@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Portuguese AI choices preserve provider prompt values without sending an image', async ({ page }) => {
-  test.slow();
+test('Portuguese camera render explains server configuration and keeps prompt choices local', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('o3d_locale', 'pt'));
   const external: string[] = [];
   await page.route(/^https?:\/\//, route => {
@@ -12,7 +11,6 @@ test('Portuguese AI choices preserve provider prompt values without sending an i
   await page.getByRole('button', { name: '3D', exact: true }).click();
   const viewer = page.getByRole('region', { name: 'Visualizador 3D da planta', exact: true });
   const canvas = viewer.locator('canvas').first();
-  // Cold production navigation must load the 3D bundle before creating canvas.
   await expect(canvas).toBeVisible({ timeout: 60_000 });
   await viewer.getByRole('button', { name: 'Posicionar câmera interna', exact: true }).click();
   const bounds = (await canvas.boundingBox())!;
@@ -24,15 +22,12 @@ test('Portuguese AI choices preserve provider prompt values without sending an i
   await viewer.getByRole('textbox', { name: 'Instruções adicionais (opcional)', exact: true }).fill('Preserve {walls} — detalhe original');
   await viewer.getByText('Ver prompt completo', { exact: true }).click();
   const prompt = viewer.locator('details p');
-  await expect(prompt).toContainText('into a architectural visualization image. Lighting: golden hour. Mood: cozy.');
+  await expect(prompt).toContainText('Lighting: golden hour. Mood: cozy.');
   await expect(prompt).toContainText('Preserve {walls} — detalhe original');
-  await expect(viewer.getByRole('button', { name: '✨ Gerar renderização fotorrealista', exact: true })).toBeVisible();
-  await viewer.getByRole('button', { name: 'OpenAI', exact: true }).click();
-  await expect(viewer.getByText('A imagem da câmera é enviada diretamente a este provedor. O provedor pode cobrar pelo serviço.', { exact: true })).toBeVisible();
-  await viewer.getByRole('button', { name: 'Gemini', exact: true }).click();
+  await expect(viewer.getByText(/Configure um provedor compatível com OpenAI em Configurações/)).toBeVisible();
   await viewer.getByRole('button', { name: '✨ Gerar renderização fotorrealista', exact: true }).click();
   await expect(viewer.getByText('❌ Falha na renderização com IA', { exact: true })).toBeVisible();
-  await expect(viewer.locator('pre')).toHaveText('Adicione sua chave de API do Gemini em Configurações → IA primeiro.');
+  await expect(viewer.locator('pre')).toHaveText('Configure an AI provider in Settings first.');
   await expect(viewer.getByRole('button', { name: '✨ Gerar renderização fotorrealista', exact: true })).toBeEnabled();
   await viewer.getByRole('button', { name: 'Ocultar IA', exact: true }).click();
   await expect(prompt).toHaveCount(0);

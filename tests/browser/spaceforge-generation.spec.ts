@@ -29,6 +29,21 @@ test('generates a validated native layout, supports discard, then applies editab
   await page.getByRole('button', { name: 'Generate', exact: true }).click();
   await page.getByRole('button', { name: 'Generate alternatives', exact: true }).click();
   await expect(page.getByRole('img', { name: '2D geometry preview' })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Alternatives', exact: true }).click();
+  await expect(page.getByText('Compare proposals')).toBeVisible();
+  await expect(page.getByText(/coverage/).first()).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.screenshot({ path: 'docs/screenshots/phase4-alternatives-1366x768.png' });
+  await page.getByRole('button', { name: 'Analysis', exact: true }).click();
+  await expect(page.getByText('Layout analysis')).toBeVisible();
+  await expect(page.getByText('Weighted score')).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.screenshot({ path: 'docs/screenshots/phase4-analysis-1366x768.png' });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.screenshot({ path: 'docs/screenshots/phase4-analysis-1920x1080.png' });
+  await page.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Adjacency' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Adjacency' }).check();
   await expect(page.getByText(/spaces · \d+ walls · \d+ openings/).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Discard', exact: true }).click();

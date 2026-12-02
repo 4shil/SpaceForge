@@ -59,3 +59,28 @@ infeasibility, required-room preservation, candidate validation, native room-loo
 discard, acceptance, stale revisions and one-step undo/redo. These are correctness tests, not a
 benchmark or an aesthetic evaluation. Solver timeout, explored layout count and seed are included in
 candidate diagnostics. No benchmark score or construction validity claim is inferred from fixtures.
+
+## Phase 4 layout analysis benchmark
+
+`evaluation/layout-optimization-benchmark-v1.json` defines five rectangular envelopes crossed with
+six room inventories (30 synthetic single-floor briefs). `tests/layout-optimization-benchmark.test.ts`
+runs each using seed base 4100 plus its stable case index and a 1200 ms solver timeout, pairing the
+`first-feasible` baseline and `best-feasible` Phase 4 policy on each brief. It records feasibility,
+hard-valid candidate count, weighted score, measured search time, explored layouts and distinct
+candidate count. Run with:
+
+```sh
+npm test -- tests/layout-optimization-benchmark.test.ts --disableConsoleIntercept --reporter=verbose
+```
+
+Windows 11, Node 26.13.1, npm 11.20.0, fixed fixture/seeds, one run per variant:
+
+| Variant | Feasible briefs | Valid candidates | Mean weighted score | Mean search time / brief | Mean explored partitions | Mean candidates / brief |
+|---|---:|---:|---:|---:|---:|---:|
+| Phase 3 first-feasible-per-strategy search | 24/30 | 70 | 58.00/100 | 383.21 ms | 23.0 | 2.33 |
+| Phase 4 best-scoring-feasible-per-strategy search | 24/30 | 70 | 59.76/100 | 761.85 ms | 48.5 | 2.33 |
+
+This is a single-run comparison on the same fixture and environment. It shows +1.76 mean score points
+with about 2x search time, with no change in feasibility or candidate count. It is not a statistical
+claim; runtime varies by machine and there was no human aesthetic evaluation. The 6 infeasible cases
+remain in the denominator. No legal/code assessment was performed.

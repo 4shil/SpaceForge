@@ -96,12 +96,14 @@ export interface GenerationOptions {
   maxCandidates?: number;
   timeoutMs?: number;
   seed?: number;
+  /** Reproducible comparison policy; production defaults to best-feasible strategy search. */
+  searchPolicy?: 'first-feasible' | 'best-feasible';
   signal?: AbortSignal;
 }
 
 export class LayoutGenerationError extends Error {}
 
-const ALGORITHM = 'bounded-deterministic-grid-constraint-search-v1';
+const ALGORITHM = 'bounded-deterministic-grid-strategy-search-v2';
 const MAX_TIMEOUT_MS = 2_000;
 const MAX_ROOM_COUNT = 18;
 const EPSILON = 0.01;
@@ -477,7 +479,7 @@ function buildCandidate(
       'Default room minimums are configurable design heuristics, not legal requirements or local building code.',
       'A dedicated enclosed entry/circulation space is added so the exterior entrance has an explicit interior destination.',
     ],
-    solverDiagnostics: { algorithm: ALGORITHM, exploredLayouts: explored, elapsedMs, timeoutMs: options.timeoutMs },
+    solverDiagnostics: { algorithm: options.searchPolicy === 'first-feasible' ? 'bounded-deterministic-grid-first-feasible-v1' : ALGORITHM, exploredLayouts: explored, elapsedMs, timeoutMs: options.timeoutMs },
     constraintViolations: [], generationStatus: 'feasible',
   };
   validateLayoutCandidate(candidate);
@@ -512,6 +514,30 @@ function candidateMeetsRoomMinimums(candidate: LayoutCandidate): boolean {
   });
 }
 
+/** Strategy objective over valid row partitions only; no hard check is traded for a score. */
+function strategyFitness(candidate: LayoutCandidate, strategy: LayoutStrategy): number {
+  const envelopeM2 = candidate.plotConstraints.widthCm * candidate.plotConstraints.depthCm / 10_000;
+  const usableM2 = candidate.rooms.filter(room => room.zone !== 'circulation').reduce((sum, room) => sum + room.clear.areaM2, 0);
+  const circulationM2 = candidate.rooms.filter(room => room.zone === 'circulation').reduce((sum, room) => sum + room.clear.areaM2, 0);
+  const preferenceScores = candidate.rooms.filter(room => room.preferred.areaM2 !== null).map(room => {
+    const preferred = room.preferred.areaM2!;
+    return Math.min(room.clear.areaM2, preferred) / Math.max(room.clear.areaM2, preferred);
+  });
+  const preferredFit = preferenceScores.length ? preferenceScores.reduce((sum, value) => sum + value, 0) / preferenceScores.length : 0.5;
+  const adjacency = candidate.requiredAdjacency;
+  const adjacencyFit = adjacency.length ? adjacency.filter(item => item.satisfied).length / adjacency.length : 0.5;
+  const privateRooms = candidate.rooms.filter(room => room.role === 'bedroom');
+  const publicRooms = candidate.rooms.filter(room => room.zone === 'public');
+  const privacyFit = privateRooms.length && publicRooms.length
+    ? 1 - privateRooms.reduce((sum, room) => sum + room.adjacentRoomIds.filter(id => publicRooms.some(other => other.id === id)).length, 0) / privateRooms.length
+    : 0.5;
+  const spaceFit = envelopeM2 > 0 ? usableM2 / envelopeM2 : 0;
+  const compactFit = envelopeM2 > 0 ? 1 - circulationM2 / envelopeM2 : 0;
+  if (strategy === 'compact') return spaceFit * 0.6 + compactFit * 0.4;
+  if (strategy === 'privacy') return privacyFit * 0.7 + preferredFit * 0.15 + adjacencyFit * 0.15;
+  return preferredFit * 0.45 + adjacencyFit * 0.25 + spaceFit * 0.3;
+}
+
 function orderedRooms(rooms: RoomSeed[], strategy: LayoutStrategy): RoomSeed[] {
   const entry = rooms.find(room => room.role === 'circulation')!;
   const others = rooms.filter(room => room !== entry);
@@ -537,7 +563,7 @@ export async function generateLayoutCandidates(
   const wallThicknessCm = Math.max(10, Math.min(30, Math.round(options.wallThicknessCm ?? DEFAULT_THICKNESS_CM)));
   const wallHeightCm = Math.max(230, Math.min(400, Math.round(options.wallHeightCm ?? 280)));
   const seed = Math.trunc(options.seed ?? 0);
-  const normalizedOptions = { projectId: options.projectId, floorId: options.floorId, baseRevision: options.baseRevision, wallThicknessCm, wallHeightCm, maxRooms, maxCandidates, timeoutMs, seed };
+  const normalizedOptions = { projectId: options.projectId, floorId: options.floorId, baseRevision: options.baseRevision, wallThicknessCm, wallHeightCm, maxRooms, maxCandidates, timeoutMs, seed, searchPolicy: options.searchPolicy ?? 'best-feasible' };
   const result = (status: GenerationResult['status'], candidates: LayoutCandidate[], blockingIssues: string[], diagnostics: string[], exploredLayouts: number): GenerationResult => ({ status, candidates, blockingIssues, diagnostics, exploredLayouts });
   if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled before solver start.'], 0);
   if (!requirementsValue || typeof requirementsValue !== 'object' || Array.isArray(requirementsValue)) return result('infeasible', [], ['A saved design brief is required.'], [], 0);
@@ -574,6 +600,7 @@ export async function generateLayoutCandidates(
     const patternOffset = patterns.length ? ((seed % patterns.length) + patterns.length) % patterns.length : 0;
     const orderedPatterns = patterns.slice(patternOffset).concat(patterns.slice(0, patternOffset));
     let accepted: LayoutCandidate | null = null;
+    let acceptedFitness = Number.NEGATIVE_INFINITY;
     for (const pattern of orderedPatterns) {
       if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled. No candidate has been applied.'], explored);
       if (Date.now() - started >= timeoutMs) { diagnostics.push(`Solver time limit of ${timeoutMs} ms reached after exploring ${explored} layouts.`); break; }
@@ -594,13 +621,18 @@ export async function generateLayoutCandidates(
         const signature = candidate.rooms.map(room => `${room.id}:${room.rect.x},${room.rect.y},${room.rect.width},${room.rect.depth}`).sort().join('|');
         if (seen.has(signature)) continue;
         seen.add(signature);
-        accepted = candidate;
-        break;
+        const fitness = strategyFitness(candidate, strategy);
+        if (fitness > acceptedFitness) { accepted = candidate; acceptedFitness = fitness; }
+        if (options.searchPolicy === 'first-feasible') break;
       } catch (error) {
         diagnostics.push(`${strategy}: ${error instanceof Error ? error.message : 'Candidate failed geometric validation.'}`);
       }
     }
-    if (accepted) candidates.push(accepted);
+    if (accepted) {
+      accepted.solverDiagnostics.exploredLayouts = explored;
+      accepted.solverDiagnostics.elapsedMs = Date.now() - started;
+      candidates.push(accepted);
+    }
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled. No candidate has been applied.'], explored);
     if (candidates.length >= maxCandidates) break;

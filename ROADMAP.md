@@ -26,5 +26,12 @@ and live-provider status are in `PROGRESS.md` and `PHASE_2_REPORT.md`.
 
 Phase 3 adds a bounded deterministic TypeScript layout search, versioned candidates, hard geometry
 checks, native conversion and transactional acceptance. It does not add model-authored geometry
-calls or the Phase 4 quality scorer. See `PHASE_3_REPORT.md` and `PROGRESS.md` for validation and
-publication status.
+calls. See `PHASE_3_REPORT.md` and `PROGRESS.md` for validation and publication status.
+
+## Phase 4 status
+
+Phase 4 adds geometry-derived candidate scoring, weight-based ranking, evidence-grounded observations,
+comparison previews, candidate-only analysis overlays, and best-feasible-per-strategy row-grid
+search. The deterministic TypeScript solver remains the generator; benchmark evidence is a single-run
+modest score gain at roughly double search time. See
+`PHASE_4_REPORT.md` and `PROGRESS.md` for benchmark evidence, limitations and publication status.

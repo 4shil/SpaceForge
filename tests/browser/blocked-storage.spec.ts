@@ -58,7 +58,7 @@ test('with site storage blocked a new plan still opens, downloads as JSON and ta
   check();
 });
 
-test('with site storage blocked the snap step, Settings, the Gemini key and catalog picks work for the session', async ({ page }) => {
+test('with site storage blocked the snap step, server-side provider settings and catalog picks work for the session', async ({ page }) => {
   const check = observe(page);
   await blockSiteStorage(page);
   await page.goto('/');
@@ -78,14 +78,19 @@ test('with site storage blocked the snap step, Settings, the Gemini key and cata
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await settings.getByRole('button', { name: 'Dimensions', exact: true }).click();
   await settings.getByRole('button', { name: 'ft, inch', exact: true }).click();
-  // A key that cannot be stored is reported instead of shown as saved.
+  // Provider credentials are held in the server session, independent of browser storage.
   await settings.getByRole('button', { name: 'AI', exact: true }).click();
-  await settings.getByPlaceholder('AIza...', { exact: true }).fill('AIza-blocked-storage');
-  await settings.getByRole('button', { name: 'Save Key', exact: true }).click();
-  await expect(settings.getByRole('alert')).toHaveText('Browser storage is unavailable. The key could not be saved.');
-  await expect(settings.getByRole('button', { name: 'Save Key', exact: true })).toBeVisible();
-  await settings.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(settings.getByRole('alert')).toHaveText('Browser storage is unavailable. The key could not be removed.');
+  await settings.getByLabel('Provider API key', { exact: true }).fill('server-session-fixture');
+  await settings.getByLabel('Model identifier', { exact: true }).fill('fixture-model');
+  await settings.getByRole('button', { name: 'Save settings', exact: true }).click();
+  await expect(settings.getByRole('status')).toContainText('Provider settings saved');
+  await expect(settings.getByLabel('Provider API key', { exact: true })).toHaveValue('');
+  await expect(settings.getByText('Server session key:', { exact: false })).toBeVisible();
+  const publicSettings = await page.evaluate(async () => (await (await fetch('/api/ai/settings')).json()).settings);
+  expect(publicSettings).not.toHaveProperty('apiKey');
+  expect(JSON.stringify(publicSettings)).not.toContain('server-session-fixture');
+  await settings.getByRole('button', { name: 'Remove settings', exact: true }).click();
+  await expect(settings.getByText('Server session key:', { exact: false })).toHaveCount(0);
   await settings.getByRole('button', { name: 'Close settings', exact: true }).click();
   await expect(page.getByTitle('Switch snap step: 9.8" grid or 3.9" (S)', { exact: true })).toHaveText('🧲 Snap 9.8"');
 

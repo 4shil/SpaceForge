@@ -11,6 +11,7 @@ export const aiRenderMessages: Record<string, TranslationKey> = {
   "Enter an absolute provider URL, such as https://api.openai.com/v1.": "providerError.url",
   "Use HTTPS for remote providers. HTTP is allowed only for localhost, 127.0.0.1, or [::1].": "providerError.https",
   "The provider URL must not contain credentials, a query, or a fragment. Enter the key separately.": "providerError.credentials",
+  "Provider endpoints must use HTTPS and cannot include credentials, query parameters or fragments.": "providerError.endpoint",
   "Choose your AI provider URL. This app does not host an AI proxy.": "providerError.chooseUrl",
   "Add your OpenAI API key in Settings → AI first. Custom providers can be used without a key.": "providerError.key",
   "Choose a Responses model such as gpt-4.1. GPT Image and DALL·E models cannot be used as the Responses model.": "providerError.responsesModel",

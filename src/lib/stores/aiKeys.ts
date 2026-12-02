@@ -32,7 +32,9 @@ export function saveOpenAISettings(config: OpenAIConfig & { provider?: AiProvide
   openAISettings.set(settings);
 }
 export function removeOpenAISettings(): void {
-  if (typeof window !== 'undefined') { localStorage.removeItem(SETTINGS_KEY); for (const key of LEGACY_KEYS) localStorage.removeItem(key); }
+  if (typeof window !== 'undefined') {
+    try { localStorage.removeItem(SETTINGS_KEY); for (const key of LEGACY_KEYS) localStorage.removeItem(key); } catch { /* clear the in-memory preference even when browser storage is blocked */ }
+  }
   openAISettings.set(empty());
 }
 export function setOpenAIModel(model: string): void { saveOpenAISettings({ ...get(openAISettings), model }); }
