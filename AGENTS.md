@@ -54,7 +54,9 @@ npm run test:browser -- tests/browser/<name>.spec.ts --project=chromium
 - A fix comes with a test that fails without it: a unit test for logic, a focused Playwright spec
   for what the user sees.
 - Do not commit scans, photos, credentials or build output. Use synthetic plans in tests.
-- Merging to `main` deploys the public site. Do not merge or push to `main`.
+- Merging a reviewed PR to `main` can deploy the public site through Firebase App Hosting. Before
+  merging, verify the configured deployment path and tell the user whether the merge will trigger a
+  public rollout. Never push directly to `main`.
 
 ## SpaceForge project rules
 
@@ -95,8 +97,11 @@ do not repeat completed audits unless new code changes the finding.
   repeatedly. No vector database is planned.
 - Use the upstream Node version in `.nvmrc` (24) and npm lockfile. Do not upgrade dependencies
   unless the task requires it. Use focused tests and preserve synthetic fixtures.
-- Work on `phase/*` branches. Never push or merge directly to `main`; use a reviewed PR and honor
-  branch protection. Keep commits meaningful and follow `CONTRIBUTING.md`.
+- Work on `phase/*` branches and never push directly to `main`. A reviewed PR may be merged with a
+  merge commit after relevant validation and required CI checks pass; honor branch protection and
+  do not bypass failed or pending checks. Before merging, report any public-deployment effect. After
+  a merge that triggers Firebase App Hosting, verify the rollout and production smoke checks before
+  declaring the phase complete. Keep commits meaningful and follow `CONTRIBUTING.md`.
 
 ## Phase 3 generation
 
