@@ -175,9 +175,11 @@ test('the screens and error messages added since the first translation are in Ge
   await dialog.getByRole('button', { name: 'Darstellung', exact: true }).click();
   await expect(dialog.getByText('Maustasten in der 3D-Ansicht tauschen', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'KI', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Anbieter', exact: true }).selectOption('custom');
+  await dialog.getByLabel('Modellkennung', { exact: true }).fill('qa-model');
   await dialog.getByLabel('Basis-URL des Anbieters', { exact: true }).fill('https://user:password@example.com');
-  await dialog.getByRole('button', { name: 'OpenAI-Einstellungen speichern', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Die Anbieter-URL darf keine Anmeldedaten, keine Abfrageparameter und kein Fragment enthalten. Geben Sie den Schlüssel separat ein.');
+  await dialog.getByRole('button', { name: 'Einstellungen speichern', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Provider-Endpunkte müssen HTTPS verwenden und dürfen keine Anmeldedaten, Abfrageparameter oder Fragmente enthalten.');
 });
 
 /** Page content streams of a jsPDF file: uncompressed drawing operators, without the image data. */

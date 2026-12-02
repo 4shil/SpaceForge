@@ -26,8 +26,8 @@ test('language changes preserve the open settings dialog and survive reload', as
 
 test('Portuguese settings edit floor values and configure a provider', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('o3d_locale', 'pt'));
-  await page.route('https://api.openai.com/v1/models', route => route.fulfill({
-    json: { data: [{ id: 'qa-image-model' }] },
+  await page.route('**/api/ai/models', route => route.fulfill({
+    json: { models: ['qa-image-model'] },
   }));
   await page.goto('/editor');
   await page.getByRole('button', { name: 'Configurações', exact: true }).click();
@@ -40,14 +40,15 @@ test('Portuguese settings edit floor values and configure a provider', async ({ 
   await dialog.getByRole('button', { name: 'IA', exact: true }).click();
   const provider = dialog.getByRole('region', { name: 'Configurações do provedor OpenAI' });
   await provider.getByLabel('Chave de API do provedor', { exact: true }).fill('qa-placeholder');
-  await provider.getByRole('button', { name: 'Salvar configurações OpenAI' }).click();
-  await expect(provider.getByRole('status')).toHaveText('Configurações OpenAI salvas.');
+  await provider.getByLabel('Identificador do modelo', { exact: true }).fill('qa-image-model');
+  await provider.getByRole('button', { name: 'Salvar configurações' }).click();
+  await expect(provider.getByRole('status')).toHaveText('Configurações salvas. A chave está mascarada e permanece no servidor.');
   await provider.getByRole('button', { name: 'Carregar modelos', exact: true }).click();
-  await expect(provider.getByRole('status').filter({ hasText: '1 modelo encontrado.' })).toBeVisible();
-  await provider.getByLabel('Modelo OpenAI', { exact: true }).fill('qa-image-model');
-  await provider.getByLabel('Modelo OpenAI', { exact: true }).press('Tab');
-  await provider.getByRole('button', { name: 'Remover configurações OpenAI' }).click();
-  await expect(provider.getByRole('status').filter({ hasText: 'Configurações OpenAI removidas.' })).toBeVisible();
+  await expect(provider.getByRole('status').filter({ hasText: '1 modelos carregados.' })).toBeVisible();
+  await provider.getByLabel('Identificador do modelo', { exact: true }).fill('qa-image-model');
+  await provider.getByLabel('Identificador do modelo', { exact: true }).press('Tab');
+  await provider.getByRole('button', { name: 'Remover configurações' }).click();
+  await expect(provider.getByRole('status').filter({ hasText: 'Configurações do provedor removidas.' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Projeto', exact: true }).click();
   await expect(floors.getByRole('spinbutton', { name: /^Elevação de / }).first()).toHaveValue('125.5');
 });

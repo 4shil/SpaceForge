@@ -1309,6 +1309,7 @@ export const pt = {
   "providerError.url": "Digite uma URL absoluta do provedor, como https://api.openai.com/v1.",
   "providerError.https": "Use HTTPS para provedores remotos. HTTP só é permitido para localhost, 127.0.0.1 ou [::1].",
   "providerError.credentials": "A URL do provedor não pode conter credenciais, consulta nem fragmento. Insira a chave separadamente.",
+  "providerError.endpoint": "Os endpoints do provedor devem usar HTTPS e não podem conter credenciais, parâmetros de consulta ou fragmentos.",
   "providerError.chooseUrl": "Escolha a URL do seu provedor de IA. Este aplicativo não hospeda um proxy de IA.",
   "providerError.key": "Primeiro adicione sua chave de API da OpenAI em Configurações → IA. Provedores personalizados podem ser usados sem chave.",
   "providerError.responsesModel": "Escolha um modelo Responses, como gpt-4.1. Os modelos GPT Image e DALL·E não podem ser usados como modelo Responses.",
