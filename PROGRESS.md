@@ -201,5 +201,6 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   full suites pass. Cross-browser history and analysis limitations are documented in
   `PHASE_4_REPORT.md`.
 - [x] Published implementation commit `390ff96` on `phase/04-optimization` and opened PR #9:
-  https://github.com/4shil/SpaceForge/pull/9. GitHub reports no workflow/check runs for the branch;
-  `AGENTS.md` now permits a reviewed merge commit after validation and required checks.
+  https://github.com/4shil/SpaceForge/pull/9. Reopening the PR queued the GitHub `Web checks`
+  workflow after the initial push did not. `AGENTS.md` now permits a reviewed merge commit after
+  validation and required checks.
