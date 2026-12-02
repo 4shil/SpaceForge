@@ -15,7 +15,7 @@
 - [x] Run audit/catalog checks and direct npm audit; local Windows npm/catalog wrappers differ from
   the passing Linux CI checks.
 - [x] Review diff, commit and push phase branch; create PR #1 against `main`.
-- [x] Monitor browser/benchmark CI and merge through PRs #1 and #2.
+- [x] Monitor hosted CI and merge through reviewed PRs #1 and #2.
 
 ## Environment findings
 
@@ -24,13 +24,15 @@
 - `origin`: `https://github.com/4shil/SpaceForge.git`; `upstream`:
   `https://github.com/laanlabs/openPlan3D.git`. Authenticated GitHub user is `4shil`.
 - Created public repository `https://github.com/4shil/SpaceForge`; the exact repo was absent before
-  creation. `main` points at upstream base `6ead7b5`; phase branch pushed. PR #1 is open at
+  creation. `main` points at upstream base `6ead7b5`; phase branch pushed. PR #1 is merged at
   `https://github.com/4shil/SpaceForge/pull/1`. `gh auth status` has repo/workflow scopes.
 - `.nvmrc` and `CONTRIBUTING.md` specify Node 24; available runtime is Node 26.13.1 and npm 11.20.0.
   PowerShell blocks the `npm.ps1` shim; `npm.cmd` is available. `node_modules` was absent at first;
   `npm.cmd ci` succeeded and created it.
-- Current local branch is `phase/00-foundation`; upstream history is retained. Initial docs commit is
-  `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7`.
+- Local `main` is synchronized to `origin/main` at merge commit
+  `5bfc112a74957e5b0a415a5c43a17619f19357b6`. Phase 0 commits:
+  `79bc409f5f5fe1a00cd08de6009ede60b62ae7b7` and
+  `bafb97de8f69ac3bc0c2562a0b88f093707276bd`.
 
 ## Validation ledger
 
@@ -96,7 +98,11 @@ Validation on Node 26.13.1 / npm 11.20.0:
   checks for `SKILL.md`; same baseline failures documented above.
 - No live AI provider calls were made; provider credentials/spending approval are not available.
 
-Phase 1 commit `8fa804f` is pushed on `phase/01-ai-workspace`; PR #3 is open against `main`.
+The inherited cross-browser suite had outdated dashboard-title assertions and treated the new static
+SpaceForge mark as a project thumbnail. Updated those expectations to match current behavior. The
+focused language/library/thumbnail Chromium suite passed 36/36. Phase 1 was merged with current
+`origin/main` in branch commit `1fa6440`, resolving PR #3's merge conflicts; full PR CI remains to be
+checked.
 
 ## Phase 2 — AI and context
 
