@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "units": "cm",
+  "provenance": "illustrative configurable heuristic; not accessibility or code certification",
+  "defaults": { "primaryRouteWidth": { "minimum": 90, "preferred": 100 }, "bedSideApproach": { "minimum": 60 }, "diningChairBehind": { "minimum": 75 } }
+}

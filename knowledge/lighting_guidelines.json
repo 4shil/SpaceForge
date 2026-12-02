@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "provenance": "conceptual heuristic; daylight performance is not simulated in Phase 2",
+  "guidance": [
+    "Frequently occupied rooms may benefit from exterior wall access.",
+    "An exterior wall does not confirm a window, daylight quantity or glare performance.",
+    "Balance daylight with privacy and orientation preferences."
+  ]
+}

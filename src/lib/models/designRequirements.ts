@@ -1,4 +1,6 @@
 /** Optional, local-first brief captured by the SpaceForge project wizard. */
+import { validateArchitecturalRequirements, type ArchitecturalRequirements } from './architecturalRequirements';
+
 export type LengthUnit = 'm' | 'ft';
 export type BuildingType = 'single-family' | 'apartment' | 'cottage' | 'custom';
 export type Orientation = 'unspecified' | 'north' | 'east' | 'south' | 'west';
@@ -18,6 +20,8 @@ export interface DesignRequirements {
   preferences: { privacy: boolean; naturalLight: boolean; accessibility: boolean };
   style: string;
   referenceImageNames: string[];
+  /** Optional AI-extracted brief; preserves the existing Phase 1 wizard fields and file format. */
+  aiUnderstanding?: ArchitecturalRequirements;
 }
 
 export function validateDesignRequirements(value: unknown): value is DesignRequirements {
@@ -41,5 +45,11 @@ export function validateDesignRequirements(value: unknown): value is DesignRequi
     && typeof brief.style === 'string' && brief.style.length <= 120
     && Array.isArray(brief.referenceImageNames)
     && brief.referenceImageNames.length <= 10
-    && brief.referenceImageNames.every((name) => typeof name === 'string' && name.length <= 255);
+    && brief.referenceImageNames.every((name) => typeof name === 'string' && name.length <= 255)
+    && (brief.aiUnderstanding === undefined || isArchitecturalRequirements(brief.aiUnderstanding));
+}
+
+function isArchitecturalRequirements(value: unknown): value is ArchitecturalRequirements {
+  try { validateArchitecturalRequirements(value); return true; }
+  catch { return false; }
 }

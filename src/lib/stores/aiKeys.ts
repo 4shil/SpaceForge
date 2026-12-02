@@ -1,59 +1,44 @@
-/** Browser-only provider settings. Never part of projects, exports, or server requests. */
+/** Non-secret preferences only. Provider credentials live in the server's session memory. */
 import { writable, get } from 'svelte/store';
 import { normalizeBaseUrl, type OpenAIConfig } from '$lib/utils/openaiClient';
 
-const SETTINGS_KEY = 'o3d_openai_settings';
-const LEGACY_KEYS = ['o3d_openai_key', 'o3d_openai_base_url', 'o3d_openai_model'];
-export interface OpenAISettings { apiKey: string; baseUrl: string; model: string }
-const empty = (): OpenAISettings => ({ apiKey: '', baseUrl: '', model: '' });
+const SETTINGS_KEY = 'spaceforge_ai_preferences';
+const LEGACY_KEYS = ['o3d_openai_settings', 'o3d_openai_key', 'o3d_openai_base_url', 'o3d_openai_model', 'o3d_gemini_key'];
+export type AiProviderPreference = 'openai' | 'openrouter' | 'custom';
+export interface OpenAISettings { apiKey: ''; baseUrl: string; model: string; provider: AiProviderPreference }
+const empty = (): OpenAISettings => ({ apiKey: '', baseUrl: 'https://api.openai.com/v1', model: '', provider: 'openai' });
 
 function readSettings(): OpenAISettings {
   if (typeof window === 'undefined') return empty();
   try {
-    const stored = localStorage.getItem(SETTINGS_KEY);
-    const value = stored ? JSON.parse(stored) : {
-      apiKey: localStorage.getItem(LEGACY_KEYS[0]), baseUrl: localStorage.getItem(LEGACY_KEYS[1]), model: localStorage.getItem(LEGACY_KEYS[2]),
-    };
-    return { apiKey: typeof value?.apiKey === 'string' ? value.apiKey : '', baseUrl: typeof value?.baseUrl === 'string' ? value.baseUrl : '', model: typeof value?.model === 'string' ? value.model : '' };
+    // Clear upstream browser-stored credentials immediately, including legacy Gemini keys.
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    const value = raw ? JSON.parse(raw) : null;
+    const provider: AiProviderPreference = ['openai', 'openrouter', 'custom'].includes(value?.provider) ? value.provider : 'openai';
+    return { apiKey: '', provider, baseUrl: typeof value?.baseUrl === 'string' ? value.baseUrl : provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1', model: typeof value?.model === 'string' ? value.model.slice(0, 200) : '' };
   } catch { return empty(); }
 }
-
 export const openAISettings = writable<OpenAISettings>(readSettings());
 
-export function saveOpenAISettings(config: OpenAIConfig): void {
-  const settings = { apiKey: config.apiKey?.trim() || '', baseUrl: config.baseUrl?.trim() ? normalizeBaseUrl(config.baseUrl) : '', model: config.model?.trim() || '' };
+export function saveOpenAISettings(config: OpenAIConfig & { provider?: AiProviderPreference }): void {
+  const provider = config.provider ?? 'openai';
+  const baseUrl = provider === 'openai' ? 'https://api.openai.com/v1' : provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : config.baseUrl?.trim() ? normalizeBaseUrl(config.baseUrl) : '';
+  const settings: OpenAISettings = { apiKey: '', provider, baseUrl, model: config.model?.trim() || '' };
   if (typeof window !== 'undefined') {
-    // One write keeps credentials bound to their destination even if storage is full.
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ provider, baseUrl, model: settings.model }));
     for (const key of LEGACY_KEYS) localStorage.removeItem(key);
   }
   openAISettings.set(settings);
 }
-
 export function removeOpenAISettings(): void {
-  if (typeof window !== 'undefined') {
-    // Write an empty record before clearing legacy keys so old credentials cannot reappear.
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(empty()));
-    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
-  }
+  if (typeof window !== 'undefined') { localStorage.removeItem(SETTINGS_KEY); for (const key of LEGACY_KEYS) localStorage.removeItem(key); }
   openAISettings.set(empty());
 }
-
-export function setOpenAIModel(model: string): void {
-  saveOpenAISettings({ ...get(openAISettings), model });
-}
-
-export function getGeminiKey(): string | null {
-  if (typeof window === 'undefined') return null;
-  try { return localStorage.getItem('o3d_gemini_key'); } catch { return null; }
-}
-/** Keeps the Gemini key in this browser; a blank key removes it. Throws when storage refuses, so callers can say so. */
-export function setGeminiKey(key: string): void {
-  if (typeof window === 'undefined') return;
-  const value = key.trim();
-  if (value) localStorage.setItem('o3d_gemini_key', value);
-  else localStorage.removeItem('o3d_gemini_key');
-}
-export function hasGeminiKey(): boolean { return !!getGeminiKey(); }
-export function getOpenAIKey(): string | null { return get(openAISettings).apiKey || null; }
-export function hasOpenAIKey(): boolean { return !!getOpenAIKey(); }
+export function setOpenAIModel(model: string): void { saveOpenAISettings({ ...get(openAISettings), model }); }
+/** Legacy APIs are intentionally inert so no new browser key can be persisted. */
+export function getGeminiKey(): null { return null; }
+export function setGeminiKey(key: string): void { if (key.trim()) throw new Error('Provider keys must be configured through the server-backed AI settings.'); }
+export function hasGeminiKey(): boolean { return false; }
+export function getOpenAIKey(): null { return null; }
+export function hasOpenAIKey(): boolean { return false; }

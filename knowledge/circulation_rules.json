@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "provenance": "configurable design heuristic; clearances require project-specific validation",
+  "guidance": [
+    "Prefer direct routes between frequently connected rooms.",
+    "Avoid long corridors that serve few destinations.",
+    "Keep door approaches and required circulation paths unobstructed.",
+    "A geometric room adjacency is not proof of a traversable route."
+  ]
+}

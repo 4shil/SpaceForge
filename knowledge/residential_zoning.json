@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "provenance": "configurable heuristic; not a universal zoning standard",
+  "zones": [
+    { "name": "public", "rooms": ["living", "dining", "kitchen"] },
+    { "name": "private", "rooms": ["bedroom", "study"] },
+    { "name": "service", "rooms": ["bathroom", "laundry", "utility"] }
+  ],
+  "guidance": "Separate guest and sleeping routes when privacy is requested and the available footprint allows it."
+}

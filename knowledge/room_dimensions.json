@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "scope": "single-floor residential concept planning",
+  "provenance": "configurable heuristic defaults; not legal requirements or verified local code",
+  "units": "m²",
+  "regions": {
+    "default": {
+      "bedroom": { "minimum": 9, "preferred": 12 },
+      "living": { "minimum": 14, "preferred": 20 },
+      "bathroom": { "minimum": 3.5, "preferred": 5 },
+      "kitchen": { "minimum": 7, "preferred": 10 }
+    }
+  }
+}

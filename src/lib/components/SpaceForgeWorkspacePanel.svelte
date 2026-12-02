@@ -1,8 +1,10 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import type { Floor, Project } from '$lib/models/types';
-  import { activeFloor, currentProject, selectedElementId, undoHistoryStore } from '$lib/stores/project';
+  import { activeFloor, currentProject, selectedElementId, selectedRoomId, undoHistoryStore } from '$lib/stores/project';
   import { resolveRooms } from '$lib/utils/roomDetection';
+  import { createProjectContext } from '$lib/utils/projectContext';
+  import SpaceForgeAssistant from '$lib/components/ai/SpaceForgeAssistant.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
   type PanelTab = 'assistant' | 'context' | 'analysis' | 'alternatives' | 'revisions';
@@ -55,17 +57,20 @@
   let project = $state<Project | null>(null);
   let floor = $state<Floor | null>(null);
   let selectedId = $state<string | null>(null);
+  let selectedRoom = $state<string | null>(null);
   let history = $state<{ entries: { description: string; timestamp: number }[]; currentIndex: number }>({ entries: [], currentIndex: -1 });
   const stopProject = currentProject.subscribe((value) => project = value);
   const stopFloor = activeFloor.subscribe((value) => floor = value);
   const stopSelection = selectedElementId.subscribe((value) => selectedId = value);
+  const stopSelectedRoom = selectedRoomId.subscribe((value) => selectedRoom = value);
   const stopHistory = undoHistoryStore.subscribe((value) => history = value);
   import { onDestroy } from 'svelte';
-  onDestroy(() => { stopProject(); stopFloor(); stopSelection(); stopHistory(); });
+  onDestroy(() => { stopProject(); stopFloor(); stopSelection(); stopSelectedRoom(); stopHistory(); });
 
   let rooms = $derived(floor ? resolveRooms(floor) : []);
   let selected = $derived(selectedObject(project, selectedId));
   let measuredLength = $derived(wallLength(floor) / 100);
+  let spatial = $derived(project && floor ? createProjectContext(project, floor) : null);
 </script>
 
 <aside aria-label={$t('spaceforge.panel.title')} class="flex h-full w-[min(22rem,88vw)] shrink-0 flex-col border-l border-gray-200 bg-white text-gray-800 shadow-xl max-md:fixed max-md:inset-y-12 max-md:right-0 max-md:z-[60]">
@@ -80,19 +85,7 @@
   </nav>
   <div class="min-h-0 flex-1 overflow-y-auto p-4">
     {#if tab === 'assistant'}
-      <div class="space-y-3">
-        {#if project?.designRequirements}
-          <section class="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
-            <h3 class="text-xs font-semibold text-indigo-900">{$t('spaceforge.brief.title')}</h3>
-            <p class="mt-1 line-clamp-4 text-xs leading-relaxed text-indigo-900/80">{project.designRequirements.prompt}</p>
-            <p class="mt-2 text-[11px] text-indigo-700">{project.designRequirements.bedrooms} bed · {project.designRequirements.bathrooms} bath · {project.designRequirements.buildingType}</p>
-          </section>
-        {/if}
-        <div class="rounded-lg border border-gray-200 p-3 text-xs leading-relaxed text-gray-600">{$t('spaceforge.panel.unavailable')}</div>
-        <label class="sr-only" for="spaceforge-prompt">{$t('spaceforge.panel.prompt')}</label>
-        <textarea id="spaceforge-prompt" rows="3" disabled placeholder={$t('spaceforge.panel.prompt')} class="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-500"></textarea>
-        <button disabled class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white opacity-50">{$t('spaceforge.panel.send')}</button>
-      </div>
+      <div class="-m-4 h-full min-h-[500px]"><SpaceForgeAssistant /></div>
     {:else if tab === 'context'}
       <div class="space-y-2">
         <p class="mb-3 text-xs text-gray-500">{$t('spaceforge.panel.floor')}: {floor?.name ?? '—'}</p>
@@ -111,6 +104,21 @@
             <p class="mt-1 break-all text-xs text-gray-600">{selected.name || selected.kind} <span class="font-mono text-[10px] text-gray-400">· {selected.id}</span></p>
             {#if selected.detail}<p class="mt-1 text-[11px] text-gray-500">{selected.detail}</p>{/if}
           {:else}<p class="mt-1 text-xs text-gray-400">{$t('spaceforge.panel.noneSelected')}</p>{/if}
+        </div>
+        <div class="pt-4">
+          <h3 class="text-xs font-semibold">{$t('sf.spatialGraph')}</h3>
+          <p class="mt-1 text-[10px] leading-4 text-gray-500">{$t('sf.spatialGraphLegend')}</p>
+          {#if spatial?.rooms.length}
+            <div class="mt-3 space-y-2">
+              {#each spatial.rooms as room}
+                <button class={`block w-full rounded-md border px-3 py-2 text-left text-xs ${selectedRoom === room.id ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200 hover:bg-gray-50'}`} onclick={() => selectedRoomId.set(room.id)}>
+                  <span class="flex items-center justify-between gap-2"><strong class="truncate">{room.name}</strong><span class="shrink-0 tabular-nums text-[10px] text-gray-500">{room.areaM2.toFixed(1)} m²</span></span>
+                  <span class="mt-1 block text-[10px] text-gray-500">{$t('sf.adjacent')}: {#each spatial.graph.edges.filter(edge => edge.roomA === room.id || edge.roomB === room.id) as edge, index}{#if index}, {/if}{spatial.rooms.find(item => item.id === (edge.roomA === room.id ? edge.roomB : edge.roomA))?.name}{edge.traversable ? ' · ↔' : ' · —'}{:else}{$t('sf.none')}{/each}</span>
+                </button>
+              {/each}
+            </div>
+          {:else}<p class="mt-2 text-xs text-gray-500">{$t('sf.noDetectedRooms')}</p>{/if}
+          <p class="mt-3 text-[10px] leading-4 text-gray-500">{$t('sf.plotBoundaryUnavailable')}</p>
         </div>
       </div>
     {:else if tab === 'analysis'}

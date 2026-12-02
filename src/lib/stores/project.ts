@@ -7,6 +7,7 @@ import { applyCopiedProperties, type PropertyPaste } from '$lib/utils/pastePrope
 import { settleStacks } from '$lib/utils/furnitureStacking';
 import { writable, derived, get, type Writable } from 'svelte/store';
 import type { Project, Floor, Wall, Door, Window as Win, FurnitureItem, Point, Stair, Column, BackgroundImage, GuideLine, ElementGroup, EntourageItem, InterchangeState } from '$lib/models/types';
+import type { ArchitecturalRequirements } from '$lib/models/architecturalRequirements';
 import { planWallResize, finitePoint, validPositiveDimension, validOpeningPosition, type WallEndpoint } from '$lib/utils/wallEditing';
 import { getOuterWalls } from '$lib/utils/outerWalls';
 import { nextFloorLevel, floorLevelBelow, defaultFloorName, floorElevations, validFloorElevation, orderedFloors, DEFAULT_FLOOR_SPACING, MAX_FLOOR_NAME_LENGTH } from '$lib/utils/floors';
@@ -938,6 +939,30 @@ export function applyExternalProject(next: Project, description = 'Agent edit'):
   currentProject.set(reviveDates(valid));
   pruneFloorContext(valid);
   return true;
+}
+
+/** Persist a reviewed structured design brief as one store-owned undo step. */
+export function updateDesignRequirements(requirements: NonNullable<Project['designRequirements']>): boolean {
+  const current = get(currentProject);
+  if (!current) return false;
+  const next = structuredClone(current);
+  next.designRequirements = requirements;
+  return applyExternalProject(next, 'Updated design requirements');
+}
+
+/** Persist AI-understood requirements alongside the original wizard brief in one undoable update. */
+export function updateArchitecturalRequirements(requirements: ArchitecturalRequirements): boolean {
+  const current = get(currentProject);
+  if (!current) return false;
+  const next = readProject(current);
+  const brief = next.designRequirements ?? {
+    version: 1 as const, prompt: '', buildingType: 'single-family' as const,
+    plot: { width: null, depth: null, unit: 'm' as const }, bedrooms: 0, bathrooms: 0,
+    kitchen: false, livingRoom: false, diningRoom: false, additionalRooms: [], orientation: 'unspecified' as const,
+    preferences: { privacy: false, naturalLight: false, accessibility: false }, style: '', referenceImageNames: [],
+  };
+  next.designRequirements = { ...brief, aiUnderstanding: requirements };
+  return applyExternalProject(next, 'Updated design requirements');
 }
 
 export function updateItemDetails(target: DetailTarget, patch: ItemDetails) {
