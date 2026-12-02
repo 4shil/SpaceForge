@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "description": "Deterministic Phase 5 visual-review and bounded-correction benchmark. It uses the real Phase 4 scorer and the real Phase 3/4 solver, but the inspection is a deterministic local critique rather than a paid vision model; provider API usage is therefore zero and no AI quality claim is made.",
+  "dimensionsMeters": [[10, 9], [12, 10], [15, 12]],
+  "roomProfiles": [
+    { "name": "compact-one-bedroom", "bedrooms": 1, "bathrooms": 1, "kitchen": true, "livingRoom": true, "diningRoom": false, "additionalRooms": [] },
+    { "name": "two-bedroom-family", "bedrooms": 2, "bathrooms": 1, "kitchen": true, "livingRoom": true, "diningRoom": true, "additionalRooms": [] },
+    { "name": "three-bedroom-family", "bedrooms": 3, "bathrooms": 2, "kitchen": true, "livingRoom": true, "diningRoom": true, "additionalRooms": [] }
+  ],
+  "seedBase": 5100,
+  "timeoutMs": 1200,
+  "maxCorrections": 2,
+  "measurements": ["feasibleCases", "meanPhase4Score", "meanReviewedScore", "meanCorrectedScore", "acceptedCorrections", "rejectedCorrections", "meanRuntimeMs", "providerApiCalls"]
+}

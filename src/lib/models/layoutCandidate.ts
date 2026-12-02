@@ -86,6 +86,19 @@ export interface GenerationResult {
   exploredLayouts: number;
 }
 
+/** Soft objectives for bounded correction; never overrides a hard geometry check. */
+export interface SoftObjectiveWeights { preferredArea: number; adjacency: number; privacy: number; circulation: number }
+
+/** Candidate-only correction inputs. They change the search order or soft objective, not user constraints. */
+export interface GenerationOverrides {
+  strategy?: LayoutStrategy;
+  /** Entrance side in plan coordinates (after north-orientation mapping). */
+  entranceSide?: CardinalSide;
+  /** Complete permutation of the current candidate room IDs. */
+  roomOrder?: string[];
+  softObjectives?: Partial<SoftObjectiveWeights>;
+}
+
 export interface GenerationOptions {
   projectId: string;
   floorId: string;
@@ -98,6 +111,8 @@ export interface GenerationOptions {
   seed?: number;
   /** Reproducible comparison policy; production defaults to best-feasible strategy search. */
   searchPolicy?: 'first-feasible' | 'best-feasible';
+  /** Bounded Phase 5 correction inputs; omitted for normal generation. */
+  correction?: GenerationOverrides;
   signal?: AbortSignal;
 }
 
@@ -515,7 +530,7 @@ function candidateMeetsRoomMinimums(candidate: LayoutCandidate): boolean {
 }
 
 /** Strategy objective over valid row partitions only; no hard check is traded for a score. */
-function strategyFitness(candidate: LayoutCandidate, strategy: LayoutStrategy): number {
+function strategyFitness(candidate: LayoutCandidate, strategy: LayoutStrategy, softObjectives?: Partial<SoftObjectiveWeights>): number {
   const envelopeM2 = candidate.plotConstraints.widthCm * candidate.plotConstraints.depthCm / 10_000;
   const usableM2 = candidate.rooms.filter(room => room.zone !== 'circulation').reduce((sum, room) => sum + room.clear.areaM2, 0);
   const circulationM2 = candidate.rooms.filter(room => room.zone === 'circulation').reduce((sum, room) => sum + room.clear.areaM2, 0);
@@ -533,6 +548,11 @@ function strategyFitness(candidate: LayoutCandidate, strategy: LayoutStrategy): 
     : 0.5;
   const spaceFit = envelopeM2 > 0 ? usableM2 / envelopeM2 : 0;
   const compactFit = envelopeM2 > 0 ? 1 - circulationM2 / envelopeM2 : 0;
+  if (softObjectives) {
+    const weights: SoftObjectiveWeights = { preferredArea: softObjectives.preferredArea ?? 0, adjacency: softObjectives.adjacency ?? 0, privacy: softObjectives.privacy ?? 0, circulation: softObjectives.circulation ?? 0 };
+    const total = weights.preferredArea + weights.adjacency + weights.privacy + weights.circulation;
+    if (total > 0) return (preferredFit * weights.preferredArea + adjacencyFit * weights.adjacency + privacyFit * weights.privacy + compactFit * weights.circulation) / total;
+  }
   if (strategy === 'compact') return spaceFit * 0.6 + compactFit * 0.4;
   if (strategy === 'privacy') return privacyFit * 0.7 + preferredFit * 0.15 + adjacencyFit * 0.15;
   return preferredFit * 0.45 + adjacencyFit * 0.25 + spaceFit * 0.3;
@@ -552,6 +572,14 @@ function orderedRooms(rooms: RoomSeed[], strategy: LayoutStrategy): RoomSeed[] {
   return [...publicRooms, entry, ...privateRooms];
 }
 
+/** A complete permutation only; invalid correction input leaves the strategy order unchanged. */
+function applyRoomOrder(rooms: RoomSeed[], requested?: string[]): RoomSeed[] {
+  if (!requested) return rooms;
+  const byId = new Map(rooms.map(room => [room.id, room]));
+  if (requested.length !== rooms.length || new Set(requested).size !== requested.length || requested.some(id => !byId.has(id))) return rooms;
+  return requested.map(id => byId.get(id)!);
+}
+
 export async function generateLayoutCandidates(
   requirementsValue: unknown,
   options: GenerationOptions,
@@ -563,7 +591,8 @@ export async function generateLayoutCandidates(
   const wallThicknessCm = Math.max(10, Math.min(30, Math.round(options.wallThicknessCm ?? DEFAULT_THICKNESS_CM)));
   const wallHeightCm = Math.max(230, Math.min(400, Math.round(options.wallHeightCm ?? 280)));
   const seed = Math.trunc(options.seed ?? 0);
-  const normalizedOptions = { projectId: options.projectId, floorId: options.floorId, baseRevision: options.baseRevision, wallThicknessCm, wallHeightCm, maxRooms, maxCandidates, timeoutMs, seed, searchPolicy: options.searchPolicy ?? 'best-feasible' };
+  const correction = options.correction ?? {};
+  const normalizedOptions = { projectId: options.projectId, floorId: options.floorId, baseRevision: options.baseRevision, wallThicknessCm, wallHeightCm, maxRooms, maxCandidates, timeoutMs, seed, searchPolicy: options.searchPolicy ?? 'best-feasible', correction };
   const result = (status: GenerationResult['status'], candidates: LayoutCandidate[], blockingIssues: string[], diagnostics: string[], exploredLayouts: number): GenerationResult => ({ status, candidates, blockingIssues, diagnostics, exploredLayouts });
   if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled before solver start.'], 0);
   if (!requirementsValue || typeof requirementsValue !== 'object' || Array.isArray(requirementsValue)) return result('infeasible', [], ['A saved design brief is required.'], [], 0);
@@ -580,9 +609,9 @@ export async function generateLayoutCandidates(
   const unsupportedHard = requestedHard.filter(text => !/\b(no overlap|non.overlap|within (the )?(plot|boundary|envelope)|single.floor|one floor|accessible|step.free|minimum (room )?dimensions?)\b/i.test(text));
   if (unsupportedHard.length) return result('infeasible', [], unsupportedHard.map(text => `This solver cannot prove the stated hard constraint yet: “${text}”. Clarify or remove it before generation.`), [], 0);
 
-  const entranceSide = planSide(preferredEntrance(brief), brief.aiUnderstanding?.northOrientationDegrees?.value ?? null);
+  const entranceSide = correction.entranceSide ?? planSide(preferredEntrance(brief), brief.aiUnderstanding?.northOrientationDegrees?.value ?? null);
   const allPatterns = rowPatterns(seeded.rooms.length, Math.min(6, seeded.rooms.length));
-  const strategies: LayoutStrategy[] = ['balanced', 'compact', 'privacy'];
+  const strategies: LayoutStrategy[] = correction.strategy ? [correction.strategy] : ['balanced', 'compact', 'privacy'];
   const candidates: LayoutCandidate[] = [];
   const seen = new Set<string>();
   const diagnostics: string[] = [];
@@ -596,7 +625,7 @@ export async function generateLayoutCandidates(
       if (strategy === 'privacy') return b.length - a.length || aScore - bScore;
       return aScore - bScore || a.length - b.length;
     });
-    const order = orderedRooms(seeded.rooms, strategy);
+    const order = applyRoomOrder(orderedRooms(seeded.rooms, strategy), correction.roomOrder);
     const patternOffset = patterns.length ? ((seed % patterns.length) + patterns.length) % patterns.length : 0;
     const orderedPatterns = patterns.slice(patternOffset).concat(patterns.slice(0, patternOffset));
     let accepted: LayoutCandidate | null = null;
@@ -621,7 +650,7 @@ export async function generateLayoutCandidates(
         const signature = candidate.rooms.map(room => `${room.id}:${room.rect.x},${room.rect.y},${room.rect.width},${room.rect.depth}`).sort().join('|');
         if (seen.has(signature)) continue;
         seen.add(signature);
-        const fitness = strategyFitness(candidate, strategy);
+        const fitness = strategyFitness(candidate, strategy, correction.softObjectives);
         if (fitness > acceptedFitness) { accepted = candidate; acceptedFitness = fitness; }
         if (options.searchPolicy === 'first-feasible') break;
       } catch (error) {
