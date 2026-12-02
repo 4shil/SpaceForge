@@ -67,24 +67,25 @@ The repository specifies Node 24 in `.nvmrc`; that runtime was not available in 
 - `npm.cmd run check` — exit 0; Svelte check reports 0 errors and 0 warnings. Existing SvelteKit
   alias and tsconfig path notices remain.
 - Focused Phase 2 tests (`spaceforge-spatial-context`, `spaceforge-provider`,
-  `spaceforge-ai-security`, `aiKeys`, `project-validation`, and undo localization) — exit 0;
-  76 passed across the recorded focused runs.
-- `npm.cmd test -- --maxWorkers=8` — exit 1; 2,098 passed and 2 failed (2,100 total, 216 files).
+  `spaceforge-ai-security`, `aiKeys`, `design-requirements`, and undo localization) — exit 0;
+  26 passed across 6 files.
+- `npm.cmd test -- --maxWorkers=8` — exit 1; 2,101 passed and 2 failed (2,103 total, 217 files).
   Both failures are unchanged upstream `tests/skill-examples.test.ts` checks for OpenPlan3D skill
   front matter and inline examples, also recorded in the Phase 0/1 baseline.
 - `$env:NODE_ENV='production'; npm.cmd run build` — exit 0 using adapter-node. Existing SvelteKit
   config notices and large client chunk warnings remain.
 - `npm.cmd run test:browser -- tests/browser/spaceforge-ai-assistant.spec.ts
-  tests/browser/spaceforge-workspace.spec.ts --project=chromium` — exit 0; 3 passed. Verified the
+  tests/browser/spaceforge-workspace.spec.ts --project=chromium` — exit 0; 2 passed. Verified the
   unconfigured assistant state, project brief creation, requirements inspector edit, spatial
   context, project search, and that prompt-based creation leaves native geometry empty.
 - No lint script is defined in `package.json`. No live API call was made because no credential or
   spending budget was provided. Provider adapters are exercised with deterministic mock HTTP.
 - Screenshots: [assistant without provider configuration](docs/phase2/assistant-unconfigured.png)
   and Phase 1 workspace/library captures in `docs/phase1/`.
-- GitHub CLI is authenticated as `4shil` with repository and workflow scopes. Commit, push, PR and
-  merge status are filled in after publishing this phase branch. Phase 1's previously unpublished
-  commits are ancestors of this branch and will be included in its PR to `main`.
+- GitHub CLI is authenticated as `4shil` with repository and workflow scopes. Phase 2 implementation
+  commit `168161d` and documentation commit `ce2b36c` are on top of Phase 1 merge `acb354b`. Push,
+  PR, CI and merge status are recorded after publishing. The PR contains Phase 2 completion only,
+  excluding Phase 3 work on the separate remote branch.
 
 No fabricated model quality, provider capability, latency, cost or benchmark scores are reported.
 The 24-prompt fixture is a reproducible evaluation input only; it has not been run against a live

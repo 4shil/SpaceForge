@@ -124,7 +124,7 @@ verify the audit in CI.
 - [x] Added deterministic context/provider/security/schema tests, browser assistant flows,
   evaluation prompts, API configuration docs, and Phase 2 report.
 
-Phase 2 completion is based on `origin/main` at `acb354b` and is published on
+Phase 2 completion is based on `origin/main` at `acb354b` and is being prepared on
 `phase/02-ai-context-completion`; see `PHASE_2_REPORT.md` for the exact branch, validation, and PR
 status. Live API verification remains pending because credentials and a spending budget were not
 provided. The full suite retains two unchanged upstream `tests/skill-examples.test.ts` failures.
