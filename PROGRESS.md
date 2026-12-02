@@ -103,3 +103,9 @@ SpaceForge mark as a project thumbnail. Updated those expectations to match curr
 focused language/library/thumbnail Chromium suite passed 36/36. Phase 1 was merged with current
 `origin/main` in branch commit `1fa6440`, resolving PR #3's merge conflicts; full PR CI remains to be
 checked.
+
+PR #3's CI audit gate then exposed five new high/critical advisories against transitive
+`websocket-driver@0.7.5`. Backported Phase 2's compatible lockfile-only remediation to the Phase 1
+base (`websocket-driver@0.8.3`, `websocket-extensions@0.3.0`); no audit exception was added. Local
+Windows cannot run `npm run audit:gate` because its script invokes `npm` without the `.cmd` suffix;
+verify the audit in CI.
