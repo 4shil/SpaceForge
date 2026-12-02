@@ -42,7 +42,10 @@ jobs:
   browser:
     needs: build
     runs-on: ubuntu-latest
-    # Playwright's WebKit system dependencies can take >15 minutes on a cold runner.
+    # The version-matched image includes all three browsers and their system dependencies.
+    # Reinstalling WebKit dependencies independently on eight cold runners exceeded the job limit.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
     timeout-minutes: ${{ matrix.browser == 'webkit' && 30 || 15 }}
     strategy:
       fail-fast: false
@@ -67,7 +70,6 @@ jobs:
         with:
           name: browser-build
           path: build/
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Chromium and WebKit regressions
         if: matrix.browser != 'firefox'
         run: npm run test:browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/8

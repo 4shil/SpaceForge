@@ -207,6 +207,8 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
 - [x] Exact-head browser traces confirmed inherited provider-settings assertions targeted the old
   browser-key UI. Updated those tests to the server-session contract and corrected blocked-storage
   removal so it clears in-memory preferences after server credentials are removed. Focused
-  Chromium browser coverage passed 6/6; `tests/aiKeys.test.ts` passed 6/6; Svelte check and
-  production build passed. Local Firefox/WebKit runs could not start because those browser
-  executables are not installed. New exact-head CI must pass before any merge.
+  Chromium browser coverage passed 6/6 and Firefox/WebKit passed 12/12 after installing the local
+  Playwright browsers; `tests/aiKeys.test.ts` passed 6/6; Svelte check, full unit suite and
+  production build passed. GitHub WebKit shards timed out while installing system dependencies, so
+  CI now uses the matching Playwright container with browsers and dependencies preinstalled. The
+  new exact-head workflow must pass before any merge.

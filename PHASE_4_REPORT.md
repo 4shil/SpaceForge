@@ -106,11 +106,13 @@ editing settings.
 The blocked-storage browser scenario also found an application defect: removing the server setting
 failed to clear in-memory preferences when localStorage threw `SecurityError`. `removeOpenAISettings`
 now clears memory even if browser persistence is unavailable, and a unit regression test covers it.
-Focused Chromium coverage for the updated provider, localized camera panel and blocked-storage
-scenarios passed 6/6 after a fresh production build. Local Firefox/WebKit executables are not
-installed in this Windows environment, so those local runs could not start; GitHub Actions on the
-new PR head must provide the full cross-browser result. Do not call the matrix green before those
-checks finish.
+Focused coverage for the updated provider, localized camera panel and blocked-storage scenarios
+passed 6/6 in Chromium and 12/12 in Firefox/WebKit after a fresh production build. The first full
+rerun passed build, audit, unit tests, benchmarks, Chromium and Firefox. Two WebKit shards then hit
+the 30-minute job limit because `playwright install --with-deps webkit` spent 26–28 minutes
+installing OS dependencies before tests began. The browser job now uses the Playwright 1.63.0 Noble
+container, which carries matching browser binaries and system dependencies; the repeated install
+step is removed. The full matrix must pass on the new PR head before merge.
 
 ## Screenshots
 
