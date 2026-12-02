@@ -51,3 +51,23 @@ small interface and domain logic in server modules. The current browser-local pr
 means send only selected rooms, neighbors, constraints and relevant geometry. Add a Python service
 only if measured solver requirements justify its deployment cost; it is not needed for API
 orchestration.
+
+## Phase 2 AI runtime
+
+- `src/lib/components/ai/SpaceForgeAssistant.svelte`, mounted by the existing `WorkspaceDock.svelte`,
+  sends bounded conversation turns, optional resized reference images and a current context snapshot
+  to `POST /api/ai/chat`.
+- `src/lib/utils/projectContext.ts` adapts browser-owned `currentProject` and active-floor geometry;
+  API routes cannot read IndexedDB. `src/lib/utils/spatialGraph.ts` computes shared boundaries,
+  door traversal and rooms reachable from detected exterior doors. The revision is a deterministic
+  geometry fingerprint.
+- Server routes in `src/routes/api/ai/` and provider/tool modules in `src/lib/server/ai/` own
+  credentials, model requests, streamed tool dispatch, bounded usage and safe errors. OpenAI
+  Chat-Completions-compatible requests are implemented for OpenAI, OpenRouter and administrator-
+  allowlisted custom endpoints. Native Gemini orchestration is not implemented yet.
+- Credentials are memory-only per opaque HttpOnly/SameSite cookie; server restart clears them.
+  Browser persistence contains only provider/model preferences and chat text. No API key enters
+  project files, exports or browser storage.
+- `submit_requirements` validates the version-1 brief and applies it through
+  `updateDesignRequirements` as a single undoable metadata update. Geometry tools remain read-only;
+  layout generation, candidate geometry and visual correction belong to later phases.

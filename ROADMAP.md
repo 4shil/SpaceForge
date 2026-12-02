@@ -13,3 +13,11 @@
 
 Phase exits require reviewable artifacts and repeatable validation. No future phase should be
 implemented as part of Phase 0.
+
+## Phase 2 status
+
+Phase 2 is implemented on `phase/02-ai-context`, based on the recovered unpublished Phase 1 tip.
+The server-backed OpenAI-compatible assistant, requirements understanding, read-only project tools,
+optional reference-image input and geometry-derived room graph are in place. Native Gemini API
+support, geometry mutation, solver-driven layout generation and visual self-correction remain later
+work. Validation and live-provider status are in `PROGRESS.md` and `PHASE_2_REPORT.md`.

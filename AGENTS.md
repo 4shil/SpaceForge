@@ -63,9 +63,21 @@ upstream features, data compatibility, attribution and history. Read `HANDOFF.md
 `PROGRESS.md` before continuing after a context reset; read `ARCHITECTURE.md` and
 `GEOMETRY_CONTRACT.md` before changing geometry or project state.
 
+For Phase 2 work, read `AI_ARCHITECTURE.md`, `API_CONFIGURATION.md` and `PHASE_2_REPORT.md` as
+well. After a phase or context reset, use the latest phase report and progress ledger as evidence;
+do not repeat completed audits unless new code changes the finding.
+
 - Keep AI orchestration provider-independent and server-side. Never put provider keys in browser
   code, committed files, logs, screenshots or project packages. Declare server environment
   variables in `src/env.ts`.
+- Provider credentials now use server-held, in-memory sessions behind an HttpOnly cookie. Never
+  reintroduce provider keys in `src/lib/stores/aiKeys.ts`, localStorage, viewer requests or direct
+  browser-to-provider calls. Read `API_CONFIGURATION.md` before changing AI settings or routes.
+- The spatial context adapter is `src/lib/utils/projectContext.ts`; graph derivation is in
+  `src/lib/utils/spatialGraph.ts`. Use the live editor store and verified geometry helpers. Plot
+  boundaries are unavailable unless explicitly represented; do not infer them from the brief.
+- Phase 2 tools are read-only except `submit_requirements`, which validates brief metadata through
+  a store-owned one-step update. Do not add geometry mutation or layout generation until Phase 3.
 - Stage AI edits on a candidate project, validate them, and apply accepted changes through
   store-owned operations as one undo step. Never mutate a subscribed project snapshot directly.
 - Preserve unknown project fields and keep new serialized fields optional. Update validation and

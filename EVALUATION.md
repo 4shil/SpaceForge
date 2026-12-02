@@ -34,3 +34,19 @@ solver version, scaling precision, temperature/seed, iteration/tool limits and u
 Provide a script that runs the fixture set, stores redacted JSON results, performs deterministic
 geometry scoring and emits a summary. Manually review a blinded sample for subjective criteria.
 Never send paid requests in Phase 0. Benchmark results are unknown until actually measured.
+
+## Phase 2 requirements-understanding fixture
+
+`evaluation/requirements-prompts-v1.json` contains 24 versioned synthetic prompts for an initial
+requirements benchmark. It covers simple homes, complex room lists, unit ambiguity, conflicts,
+unsupported multi-floor requests, requirement updates, existing-geometry questions, connectivity,
+privacy and reference-image interpretation. Prompts that reference future geometry/image fixtures
+must be marked not runnable until those fixtures exist. The JSON is a test set, not an evaluation
+result.
+
+For deterministic runs, record each prompt ID, validator outcome, extracted room counts, plot/unit
+values, constraints and clarification expectation. For fixture-based questions, compare answers to
+independently computed area/connectivity from the fixture. Preserve traces after redacting user
+credentials and image bytes. Measure latency and provider-reported or estimated tokens per request.
+Keep deterministic schema/geometry tests separate from live provider evaluations. No accuracy,
+latency, token or cost score has been measured for Phase 2.
