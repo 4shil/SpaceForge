@@ -174,5 +174,6 @@ saved rectangular plot dimensions as the usable envelope with zero setbacks; Ope
 native plot object. It is a bounded row-grid search, not a complete CP-SAT optimizer, and does not
 certify accessibility, egress, local code or construction suitability.
 
-Phase branch PR/CI/merge status will be recorded in `PHASE_3_REPORT.md` after pull request creation.
-Do not push or merge directly to `main`.
+Phase 3 is proposed in [PR #8](https://github.com/4shil/SpaceForge/pull/8), targeting `main` from
+`phase/03-generation`. The live PR records required CI and merge status. Do not push or merge
+directly to `main`.

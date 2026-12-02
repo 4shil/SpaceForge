@@ -3,8 +3,9 @@
 ## Status
 
 Implementation and local validation are complete on `phase/03-generation`, based on `main` at
-`38eb262b4ddc5de57c8160b3134941ad0af5504c` (Phase 2 PR #6 and #7 merge). Pull request, required CI
-and merge status are pending publication. No direct push or merge to `main` is permitted.
+`38eb262b4ddc5de57c8160b3134941ad0af5504c` (Phase 2 PR #6 and #7 merge). [PR #8](https://github.com/4shil/SpaceForge/pull/8)
+targets `main`; its live CI and merge status are tracked on GitHub. No direct push or merge to
+`main` is permitted.
 
 ## Implementation
 
@@ -14,8 +15,9 @@ and merge status are pending publication. No direct push or merge to `main` is p
 - The candidate stores project/floor/revision IDs, rectangular envelope provenance, room rectangles,
   minimum and preferred dimensions, public/private/circulation zones, adjacency results, shared
   wall references, doors/windows, circulation connections, assumptions and solver diagnostics.
-- The search supports up to 18 total spaces, a bounded timeout (maximum 2 seconds), cancellation,
-  and 10–30 cm configurable wall thickness. It does not silently omit required rooms. Unsupported
+- The search supports up to 18 total spaces, a bounded timeout (maximum 2 seconds), cancellation
+  between candidate partition checks (canceled runs return no partial proposal), and 10–30 cm
+  configurable wall thickness. It does not silently omit required rooms. Unsupported
   hard constraints return infeasibility rather than an unverified plan.
 - `validateLayoutCandidate` checks dimensions, overlap, containment, closed wall-loop coverage,
   unique IDs, wall ownership, opening hosts/fit/clearance, exterior window placement, entry door,
@@ -99,8 +101,9 @@ candidate transaction and validation contract.
 ## Git publication
 
 - Base commit: `38eb262b4ddc5de57c8160b3134941ad0af5504c`.
-- Phase branch commits: pending.
-- PR URL, CI results and merge commit: pending.
+- Phase branch commits: `6a6112e`, `eb723e0`, `cbffd43`, `b493ec9`, `cee4321`, `860db85`.
+- PR: [#8](https://github.com/4shil/SpaceForge/pull/8), `phase/03-generation` to `main`.
+- CI and merge commit: follow the live PR checks and merge commit on GitHub.
 
 ## Phase 4 readiness
 
