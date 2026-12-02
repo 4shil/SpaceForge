@@ -575,11 +575,13 @@ export async function generateLayoutCandidates(
     const orderedPatterns = patterns.slice(patternOffset).concat(patterns.slice(0, patternOffset));
     let accepted: LayoutCandidate | null = null;
     for (const pattern of orderedPatterns) {
-      if (options.signal?.aborted) return result('cancelled', candidates, [], ['Generation cancelled. No candidate has been applied.'], explored);
+      if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled. No candidate has been applied.'], explored);
       if (Date.now() - started >= timeoutMs) { diagnostics.push(`Solver time limit of ${timeoutMs} ms reached after exploring ${explored} layouts.`); break; }
       if (pattern.reduce((sum, item) => sum + item, 0) !== seeded.rooms.length) continue;
       const cells = rectanglesForRows(order, pattern, plot.widthCm, plot.depthCm, wallThicknessCm, entranceSide);
       explored++;
+      // Yield between bounded partition checks so the UI remains responsive to cancellation.
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
       const minFails = cells.filter(cell => !naturalMin(cell.room, cell, wallThicknessCm));
       if (minFails.length) {
         diagnostics.push(`${strategy}: ${minFails.map(cell => `${cell.room.name} would be ${Math.max(0, cell.rect.width - wallThicknessCm)} × ${Math.max(0, cell.rect.depth - wallThicknessCm)} cm clear; minimum is ${cell.room.minimumWidth} × ${cell.room.minimumDepth} cm and ${cell.room.minimumArea.toFixed(1)} m².`).join(' ')}`);
@@ -597,9 +599,10 @@ export async function generateLayoutCandidates(
       } catch (error) {
         diagnostics.push(`${strategy}: ${error instanceof Error ? error.message : 'Candidate failed geometric validation.'}`);
       }
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     if (accepted) candidates.push(accepted);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled. No candidate has been applied.'], explored);
     if (candidates.length >= maxCandidates) break;
   }
   if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled. No candidate has been applied.'], explored);

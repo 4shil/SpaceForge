@@ -148,6 +148,19 @@ describe('constraint-based layout generation', () => {
     expect(result.status).toBe('cancelled');
     expect(result.candidates).toEqual([]);
   });
+
+  it('cancels during the bounded search without returning a partial proposal', async () => {
+    const controller = new AbortController();
+    const project = projectWithBrief();
+    const floor = project.floors[0];
+    const pending = generateLayoutCandidates(project.designRequirements, {
+      projectId: project.id, floorId: floor.id, baseRevision: layoutProjectRevision(project, floor), signal: controller.signal,
+    });
+    controller.abort();
+    const result = await pending;
+    expect(result.status).toBe('cancelled');
+    expect(result.candidates).toEqual([]);
+  });
 });
 
 describe('candidate conversion and transactional acceptance', () => {

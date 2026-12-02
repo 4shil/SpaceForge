@@ -155,9 +155,9 @@ Validation on Windows 11 / Node 26.13.1 / npm 11.20.0:
 
 - `npm.cmd run check` — passed with 0 Svelte errors/warnings; existing SvelteKit alias/tsconfig
   notices remain.
-- `npm.cmd test -- tests/layout-generation.test.ts` — passed 10/10.
-- Focused schema/generation/localization command — passed 35/35.
-- `npm.cmd test` — 2,111 passed, 2 failed across 218 files. Both failures are the inherited
+- `npm.cmd test -- tests/layout-generation.test.ts` — passed 11/11.
+- Focused schema/generation/localization command — passed 36/36.
+- `npm.cmd test` — 2,112 passed, 2 failed across 218 files. Both failures are the inherited
   `tests/skill-examples.test.ts` checks for `docs/skills/openplan3d-plan-authoring/SKILL.md`, already
   recorded in the Phase 0 baseline. No other unit test failed.
 - `NODE_ENV=production npm.cmd run build` — passed; upstream alias/tsconfig and large-chunk notices

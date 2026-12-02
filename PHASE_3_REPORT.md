@@ -66,8 +66,8 @@ Environment: Windows 11, Node 26.13.1 (repository `.nvmrc` specifies Node 24), n
 
 - `npm.cmd run check` — passed, zero Svelte errors/warnings. Existing SvelteKit alias/tsconfig
   notices remain.
-- Focused generation/schema/localization tests — 35 passed; generation-specific suite — 10 passed.
-- `npm.cmd test` — 2,111 passed and 2 failed in 218 files. Both are the same inherited
+- Focused generation/schema/localization tests — 36 passed; generation-specific suite — 11 passed.
+- `npm.cmd test` — 2,112 passed and 2 failed in 218 files. Both are the same inherited
   `tests/skill-examples.test.ts` failures for the upstream plan-authoring `SKILL.md` already present
   in the recorded Phase 0 baseline; no other unit tests failed.
 - `NODE_ENV=production npm.cmd run build` — passed. Existing alias/tsconfig notices and large bundle
