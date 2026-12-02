@@ -17,10 +17,12 @@ solver is bounded deterministic TypeScript row-grid search, not OR-Tools. Browse
 IndexedDB. Provider credentials remain server-only; no paid AI calls have been made. Work on phase
 branches and use reviewed PRs; do not push or merge directly to `main`.
 
-Phase 4 adds transient, explainable candidate analysis in `src/lib/models/layoutAnalysis.ts`. It does
-not change the row-grid search objective. The current 30-case benchmark run is reported in
-`EVALUATION.md` and `PHASE_4_REPORT.md`; it is not a comparative optimizer gain. Candidate overlays
-are only in the proposal preview, and existing edited projects show native detected room facts.
+Phase 4 adds transient, explainable candidate analysis in `src/lib/models/layoutAnalysis.ts` and
+best-feasible row-grid search per balanced, compact and privacy strategy. The paired 30-case benchmark
+showed 59.76 vs 58.00 mean score with roughly double search time in one run; it does not establish a
+statistically reliable or human-rated design gain. Candidate overlays are only in the proposal
+preview, and existing edited projects show native detected room facts. PR #9 is open; check
+`PHASE_4_REPORT.md` for current CI evidence and why it was not merged.
 
 The available runtime is Node 26.13.1 while `.nvmrc` specifies Node 24. No live provider credentials
 or spending budget were provided. Read `PROGRESS.md` and `PHASE_4_REPORT.md` for current validation,
