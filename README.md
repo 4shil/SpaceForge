@@ -1,9 +1,9 @@
 # SpaceForge
 
 SpaceForge is an AI-native architectural design studio being built on the editable 2D/3D
-OpenPlan3D floor-plan editor. The original editor remains intact and usable; AI interpretation,
-layout generation and visual review are being delivered in later phases and are not represented as
-available until connected and verified.
+OpenPlan3D floor-plan editor. The original editor remains intact and usable. Server-backed chat is
+available only when an operator configures and protects a provider; no live provider response has
+been verified. Layout generation and visual review remain unavailable.
 
 **Upstream:** [OpenPlan3D](https://github.com/laanlabs/openPlan3D), licensed under MIT.
 SpaceForge retains the upstream license, project format compatibility and attribution.

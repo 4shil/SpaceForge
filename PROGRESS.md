@@ -109,3 +109,34 @@ PR #3's CI audit gate then exposed five new high/critical advisories against tra
 base (`websocket-driver@0.8.3`, `websocket-extensions@0.3.0`); no audit exception was added. Local
 Windows cannot run `npm run audit:gate` because its script invokes `npm` without the `.cmd` suffix;
 verify the audit in CI.
+
+## Phase 2 — AI and context
+
+- [x] Added a compact active-floor context builder in native XY centimetres, with bounded geometry
+  samples and no attachments, image data or full-project upload.
+- [x] Added server-only OpenAI Responses adapter behind an `AiProvider` contract and validated,
+  non-streaming assistant route.
+- [x] Added session-only operator access-token UI, request privacy disclosure, cross-origin rejection,
+  disabled-by-default configuration, no-retry behavior, 30-second timeout, 1,200 output-token cap,
+  and four requests/minute per process.
+- [x] Added mocked-provider/context validation unit tests and a browser check for missing local token.
+- [ ] Live provider verification and durable shared-hosting authentication/spend quota remain blocked:
+  no provider credentials or spending approval are available, and the in-process rate limit is not a
+  cross-instance cost control. Keep server AI disabled for public/shared deployment until those gates
+  are supplied.
+
+Validation on Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed, 0 Svelte diagnostics; existing SvelteKit alias/tsconfig notices.
+- `npm.cmd test -- tests/spaceforge-ai.test.ts tests/design-requirements.test.ts` — passed, 11/11.
+- `NODE_ENV=production npm.cmd run build` — passed; existing configuration notices and large bundle
+  warnings.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
+  passed, 1/1 after rebuilding; verifies the assistant UI does not send without an access token.
+- No live provider request was made; no provider output, API cost or generation quality is claimed.
+- PR #4's first CI run was blocked at `audit:gate` by newly published advisories for transitive
+  `websocket-driver@0.7.5` under Firebase. No exception was added; npm's compatible fix raised it to
+  `0.8.3` and `websocket-extensions` to `0.3.0`. `npm.cmd ci` then installed 244 packages and
+  reported 0 vulnerabilities; `npm.cmd audit --audit-level=high` passed.
+- Full `npm.cmd test` after the lockfile fix — 2,096 passed / 2 failed (2,098 total); same upstream
+  `tests/skill-examples.test.ts` expectations for `SKILL.md` as baseline.

@@ -24,6 +24,26 @@ variables and must never be returned to the browser or committed. The project is
 the browser sends the server a bounded, validated project context. Do not make paid API calls in
 Phase 0.
 
+### Phase 2 implementation status
+
+The workspace chat sends a bounded, active-floor-only snapshot from
+`src/lib/utils/assistantContext.ts`; project packages, images, attachments and the full project are
+not sent. `src/lib/server/spaceforgeAi.ts` contains the provider contract and OpenAI Responses
+adapter. The server route validates message roles and lengths, rejects cross-origin requests,
+requires an operator access token, makes one non-stored provider request, applies a 30-second
+timeout and caps output at 1,200 tokens. It returns generic provider errors and never logs prompts,
+responses, tokens or keys.
+
+The route is off unless `SPACEFORGE_AI_ENABLED=true`, `SPACEFORGE_AI_API_KEY`,
+`SPACEFORGE_AI_ACCESS_TOKEN` (at least 32 characters), and optionally `SPACEFORGE_AI_MODEL` are
+configured. Provider key and access token are read from Node `process.env` in the server route, not
+declared in `src/env.ts`: SvelteKit's development env module includes declared private variables in
+a generated file served by the dev server. `SPACEFORGE_AI_ENABLED` and `SPACEFORGE_AI_MODEL` are
+non-secret and declared there. The in-process limiter permits four requests per minute per Node
+process; it is not a durable cross-instance quota. Keep the feature disabled for public/shared
+deployments unless the operator supplies authentication and a durable spend/rate budget at the
+hosting layer. No live provider request or cost has been verified.
+
 Existing `src/lib/server/agentBridge.ts`, `agentBridgeMcp.ts`, `agentBridgeGuard.ts`,
 `src/lib/services/agentBridge.ts`, `src/lib/server/assistantMcp.ts` and `/routes/mcp/` support
 local relay or share-based MCP flows. They are not an existing hosted multimodal provider layer.
