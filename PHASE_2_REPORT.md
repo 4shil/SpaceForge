@@ -85,9 +85,11 @@ The repository specifies Node 24 in `.nvmrc`; that runtime was not available in 
 - GitHub CLI is authenticated as `4shil` with repository and workflow scopes. Phase 2 implementation
   commit `168161d` and documentation commit `ce2b36c` are on top of Phase 1 merge `acb354b`. Push,
   test/documentation reconciliation commit `f3a25cf` completes the branch. [PR #6](https://github.com/4shil/SpaceForge/pull/6)
-  is open against `main`; required `build` CI is queued. The PR contains Phase 2 completion only,
-  excluding Phase 3 work on the separate remote branch. Merge status is pending CI and branch
-  protection.
+  merged to `main` with merge commit `080e8a5679138eca4df27866b8602f81198937c7`. The required
+  `build` CI check passed; the phone viewport benchmark passed. The optional cross-browser matrix
+  was still running at report finalization with no failures reported. PR #6 contained Phase 2
+  completion only and excluded Phase 3 work on the separate remote branch. Local `main` is
+  synchronized to `origin/main` at the merge commit.
 
 No fabricated model quality, provider capability, latency, cost or benchmark scores are reported.
 The 24-prompt fixture is a reproducible evaluation input only; it has not been run against a live
