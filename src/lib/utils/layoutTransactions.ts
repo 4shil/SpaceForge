@@ -22,4 +22,3 @@ export async function acceptLayoutCandidate(candidateValue: LayoutCandidate): Pr
     return applyExternalProject(next, 'Accepted generated floor plan');
   }, 30_000);
 }
-

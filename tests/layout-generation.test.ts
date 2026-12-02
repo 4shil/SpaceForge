@@ -28,7 +28,6 @@ const brief = (overrides: Partial<DesignRequirements> = {}): DesignRequirements 
   referenceImageNames: [],
   ...overrides,
 });
-
 function projectWithBrief(requirements = brief()) {
   const project = createDefaultProject('Generation fixture');
   project.designRequirements = requirements;
