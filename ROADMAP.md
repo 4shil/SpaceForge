@@ -35,3 +35,11 @@ comparison previews, candidate-only analysis overlays, and best-feasible-per-str
 search. The deterministic TypeScript solver remains the generator; benchmark evidence is a single-run
 modest score gain at roughly double search time. See
 `PHASE_4_REPORT.md` and `PROGRESS.md` for benchmark evidence, limitations and publication status.
+
+## Phase 5 status
+
+Phase 5 adds candidate-only 2D image capture, a validated vision critique contract, typed correction
+operations, a bounded self-correction loop (two iterations by default), a server-side
+`/api/ai/inspect` route, a Visual review workspace tab, and a labelled deterministic offline critique.
+The 9-case deterministic benchmark accepted no corrections; live vision validation remains pending
+credentials and spending authorization. See `PHASE_5_REPORT.md`.

@@ -28,5 +28,13 @@ check its live status and `PHASE_4_REPORT.md` for local validation evidence. A m
 trigger public Firebase App Hosting deployment; verify rollout and production smoke checks.
 
 The available runtime is Node 26.13.1 while `.nvmrc` specifies Node 24. No live provider credentials
-or spending budget were provided. Read `PROGRESS.md` and `PHASE_4_REPORT.md` for current validation,
+or spending budget were provided. Read `PROGRESS.md` and `PHASE_5_REPORT.md` for current validation,
 CI and publication status before continuing.
+
+Phase 5 is implemented locally on `phase/05-visual-intelligence` (implementation commit `626957b`)
+and has not been pushed. It adds a validated vision-critique contract, candidate-only 2D capture,
+typed correction operations, a bounded self-correction loop, `/api/ai/inspect`, and a Visual review
+workspace tab with a labelled deterministic fallback. No live vision call was made; the deterministic
+9-case benchmark accepted no corrections. Do not describe heuristic scores as architectural quality.
+A `AGENTS.md` Phase 5 section could not be written because that protected file's approval prompt
+timed out; add it only with the user's consent.

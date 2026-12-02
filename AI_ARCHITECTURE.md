@@ -100,3 +100,21 @@ Implementation paths: `src/routes/api/ai/`, `src/lib/server/ai/`,
 `src/lib/utils/projectContext.ts`, `src/lib/utils/spatialGraph.ts`, and
 `src/lib/components/ai/SpaceForgeAssistant.svelte`. See `API_CONFIGURATION.md`. No provider is
 called until a user configures one and sends a request.
+
+## Phase 5 implementation status
+
+- Vision detection reads the provider's capability metadata in `src/lib/server/ai/vision.ts`;
+  unknown support fails closed with an actionable message instead of sending an image.
+- `/api/ai/inspect` accepts a validated candidate, a bounded PNG data URL, an analysis summary and
+  requirements; it rejects stale revisions, unsafe project paths, oversized images and missing
+  vision acknowledgement. The provider key never leaves the server session.
+- The model returns structured JSON, which `validateVisualCritique` re-checks against the exact
+  candidate: candidate ID, known room IDs, bounded text, enum categories/severities, confidence
+  0..1 and typed correction operations only.
+- `runSelfCorrection` regenerates through the Phase 3/4 deterministic solver with typed overrides,
+  then requires Phase 3 hard validation and Phase 4 scoring before accepting. A correction must
+  strictly improve the weighted score; ties, regressions and invalid candidates are rejected and
+  retained as history.
+- Offline fallback `deterministicLocalCritique` reports measured geometry observations only, with
+  no image sent and no simulated model text. Live vision verification requires configured
+  credentials and an authorized budget.

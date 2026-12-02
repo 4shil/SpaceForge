@@ -84,3 +84,30 @@ This is a single-run comparison on the same fixture and environment. It shows +1
 with about 2x search time, with no change in feasibility or candidate count. It is not a statistical
 claim; runtime varies by machine and there was no human aesthetic evaluation. The 6 infeasible cases
 remain in the denominator. No legal/code assessment was performed.
+
+## Phase 5 visual-correction benchmark
+
+`evaluation/visual-correction-benchmark-v1.json` defines three envelopes × three room inventories
+(9 synthetic briefs), seed base 5100, a 1200 ms solver timeout and two correction iterations.
+`tests/visual-correction-benchmark.test.ts` measures the Phase 4 optimized candidate, a read-only
+reviewed stage, and the bounded self-correction result. The inspection used here is the
+deterministic local critique, not a paid vision model, so provider API usage is zero and this is not
+an AI-quality evaluation. Run with:
+
+```sh
+npm test -- tests/visual-correction-benchmark.test.ts --disableConsoleIntercept --reporter=verbose
+```
+
+Windows 11, Node 26.13.1, npm 11.20.0, fixed fixture/seeds, one run:
+
+| Stage | Feasible briefs | Mean weighted score | Accepted corrections | Rejected corrections | Provider API calls |
+|---|---:|---:|---:|---:|---:|
+| Phase 4 optimized candidate | 8/9 | 78.79/100 | 0 | 0 | 0 |
+| Phase 5 reviewed (read-only critique) | 8/9 | 78.79/100 | 0 | 0 | 0 |
+| Phase 5 corrected (2-iteration loop) | 8/9 | 78.79/100 | 0 | 8 | 0 |
+
+Mean runtime was 975.74 ms per brief for the whole measured pipeline (generation, review and up to
+two correction iterations). The loop rejected every proposed correction on this fixture because the
+deterministic critique's typed overrides did not strictly improve the weighted score. This is an
+honest negative result, not evidence that visual correction cannot help. No human aesthetic rating
+was performed and heuristic scores do not establish real-world architectural quality.
