@@ -162,7 +162,6 @@ describe('constraint-based layout generation', () => {
     expect(result.candidates).toEqual([]);
   });
 });
-
 describe('candidate conversion and transactional acceptance', () => {
   it('converts to validated native walls, rooms, doors and windows with closed detected loops', async () => {
     const project = projectWithBrief();
@@ -226,4 +225,3 @@ describe('candidate conversion and transactional acceptance', () => {
     expect(() => validateLayoutCandidate(overlapping)).toThrow(/overlap/i);
   });
 });
-
