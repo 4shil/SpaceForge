@@ -110,6 +110,19 @@ base (`websocket-driver@0.8.3`, `websocket-extensions@0.3.0`); no audit exceptio
 Windows cannot run `npm run audit:gate` because its script invokes `npm` without the `.cmd` suffix;
 verify the audit in CI.
 
+The refreshed PR #3 CI exposed an orbit-test drag starting where viewer controls can intercept it;
+the matching WebKit shard was canceled while installing system dependencies on a cold Ubuntu runner.
+Moved the test drag to the open canvas center and interpolated pointer movement, and raised only
+WebKit browser-job timeout to 30 minutes. On Windows / Node 26.13.1:
+
+- `NODE_ENV=production npm.cmd run build` — passed.
+- `npm.cmd run check` — passed with 0 Svelte diagnostics.
+- `npm.cmd audit --audit-level=high` — passed with 0 vulnerabilities.
+- `npm.cmd run test:browser -- tests/browser/viewer-object-editing.spec.ts --project=chromium --grep "selected item drags"` — passed, 1/1.
+
+Full CI for the fix is pending; do not merge until it passes and the PR review requirement is
+satisfied.
+
 ## Phase 2 — AI and context
 
 - [x] Added a compact active-floor context builder in native XY centimetres, with bounded geometry
@@ -140,3 +153,38 @@ Validation on Node 26.13.1 / npm 11.20.0:
   reported 0 vulnerabilities; `npm.cmd audit --audit-level=high` passed.
 - Full `npm.cmd test` after the lockfile fix — 2,096 passed / 2 failed (2,098 total); same upstream
   `tests/skill-examples.test.ts` expectations for `SKILL.md` as baseline.
+
+## Phase 3 — Geometry and generation
+
+- [x] Added a deterministic local candidate generator using rectangular room cells, shared-wall
+  deduplication, schematic wall-relative doors, optional exterior windows, and explicit limitations.
+- [x] Added candidate checks for envelope containment, overlap, boundary references, room connectivity,
+  wall/opening geometry and opening clearances before conversion.
+- [x] Added native editable `Floor` conversion with unique stable-per-acceptance IDs and validated
+  project output; populated floors are not overwritten.
+- [x] Added a candidate preview and explicit acceptance UI. Accepted geometry uses
+  `applyExternalProject()` as one undo step.
+- [x] Added synthetic generator/conversion tests and browser coverage for preview, acceptance and
+  single-step undo.
+- [ ] This is a first-pass heuristic, not an architectural/constraint solver. Room sizing,
+  adjacency optimization, room-specific constraints, privacy/daylight/accessibility, orientation,
+  style, furniture, jurisdiction rules, scoring and alternatives remain future work.
+
+Validation on Node 26.13.1 / npm 11.20.0:
+
+- `npm.cmd run check` — passed, 0 Svelte diagnostics; existing SvelteKit alias/tsconfig notices.
+- `npm.cmd test -- tests/layout-candidate.test.ts tests/design-requirements.test.ts` — passed, 9/9.
+- `NODE_ENV=production npm.cmd run build` — passed; existing configuration notices and large bundle
+  warnings.
+- `npm.cmd run test:browser -- tests/browser/spaceforge-workspace.spec.ts --project=chromium` —
+  passed, 1/1; candidate preview, acceptance and single-step undo verified.
+- No AI provider call was used; all layout generation is local and deterministic.
+
+Phase 3 commit `22eb940` is pushed on `phase/03-geometry`; stacked PR #5 is open against
+`phase/02-ai-context`: https://github.com/4shil/SpaceForge/pull/5.
+
+PR #4's post-lockfile CI build and benchmarks passed. At the last check, browser shard 4 failed in
+Chromium, Firefox and WebKit while additional shards were still pending; detailed logs were not yet
+available because the workflow remained in progress. Do not treat PR #4 as green until these failures
+are diagnosed and the complete workflow passes. PR #3 also remains open; its current merge status
+must be reviewed before merging the stacked phase branches.

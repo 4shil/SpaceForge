@@ -44,6 +44,17 @@ process; it is not a durable cross-instance quota. Keep the feature disabled for
 deployments unless the operator supplies authentication and a durable spend/rate budget at the
 hosting layer. No live provider request or cost has been verified.
 
+### Phase 3 implementation status
+
+`src/lib/models/layoutCandidate.ts` adds a deterministic, local rectangular-cell candidate
+generator. It deduplicates shared room boundaries, adds schematic wall-relative doors and optional
+exterior windows, and validates containment, overlap, wall/opening references, clearances and room
+connectivity before native conversion. The workspace exposes a preview and explicit accept action;
+accepted geometry is limited to a blank active floor and lands through `applyExternalProject()` as
+one undoable edit. This is a simple heuristic, not a constraint solver or AI-generated plan.
+Requested furniture, room sizing, adjacency, privacy, accessibility, orientation, style,
+jurisdictional rules, and visual critique/correction are not implemented.
+
 Existing `src/lib/server/agentBridge.ts`, `agentBridgeMcp.ts`, `agentBridgeGuard.ts`,
 `src/lib/services/agentBridge.ts`, `src/lib/server/assistantMcp.ts` and `/routes/mcp/` support
 local relay or share-based MCP flows. They are not an existing hosted multimodal provider layer.

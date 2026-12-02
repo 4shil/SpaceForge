@@ -52,6 +52,15 @@ test('captures a local design brief and exposes truthful editor context', async 
   const workspace = page.getByRole('complementary', { name: 'SpaceForge workspace' });
   await expect(workspace.getByText('Walls', { exact: true })).toBeVisible();
   await expect(workspace.getByText('Doors', { exact: true })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Layout', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Generate conceptual layout' }).click();
+  await expect(workspace.getByRole('img', { name: 'Candidate preview' })).toBeVisible();
+  await expect(workspace.locator('li').filter({ hasText: /not an architectural solver/i })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Accept candidate' }).click();
+  await workspace.getByRole('button', { name: 'Spatial context' }).click();
+  await expect(workspace.getByText('Walls', { exact: true }).locator('..')).toContainText(/[1-9]\d*/);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(workspace.getByText('Walls', { exact: true }).locator('..')).toContainText('0');
 
   await page.getByRole('link', { name: 'Projects', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search projects' });

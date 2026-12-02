@@ -1,16 +1,19 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import type { Floor, Project } from '$lib/models/types';
-  import { activeFloor, currentProject, selectedElementId, undoHistoryStore } from '$lib/stores/project';
+  import { activeFloor, applyExternalProject, currentProject, selectedElementId, undoHistoryStore } from '$lib/stores/project';
+  import { get } from 'svelte/store';
   import { resolveRooms } from '$lib/utils/roomDetection';
   import { buildAssistantContext } from '$lib/utils/assistantContext';
+  import { applyLayoutCandidate, generateLayoutCandidate, type LayoutCandidate } from '$lib/models/layoutCandidate';
 
   let { onclose }: { onclose: () => void } = $props();
-  type PanelTab = 'assistant' | 'context' | 'analysis' | 'alternatives' | 'revisions';
+  type PanelTab = 'assistant' | 'layout' | 'context' | 'analysis' | 'alternatives' | 'revisions';
   type ChatMessage = { role: 'user' | 'assistant'; content: string };
   let tab = $state<PanelTab>('assistant');
   const tabs = [
     { id: 'assistant', label: 'spaceforge.panel.assistant' },
+    { id: 'layout', label: 'spaceforge.panel.layout' },
     { id: 'context', label: 'spaceforge.panel.context' },
     { id: 'analysis', label: 'spaceforge.panel.analysis' },
     { id: 'alternatives', label: 'spaceforge.panel.alternatives' },
@@ -64,6 +67,8 @@
   let assistantError = $state('');
   let sending = $state(false);
   let lastModel = $state('');
+  let candidate = $state<LayoutCandidate | null>(null);
+  let layoutError = $state('');
   const stopProject = currentProject.subscribe((value) => project = value);
   const stopFloor = activeFloor.subscribe((value) => floor = value);
   const stopSelection = selectedElementId.subscribe((value) => selectedId = value);
@@ -78,6 +83,38 @@
   let rooms = $derived(floor ? resolveRooms(floor) : []);
   let selected = $derived(selectedObject(project, selectedId));
   let measuredLength = $derived(wallLength(floor) / 100);
+  let candidateWidth = $derived(candidate?.buildingEnvelope[1]?.x ?? 1);
+  let candidateDepth = $derived(candidate?.buildingEnvelope[2]?.y ?? 1);
+  let floorHasGeometry = $derived(!!floor && (
+    floor.walls.length + floor.rooms.length + floor.doors.length + floor.windows.length + floor.furniture.length + floor.stairs.length + floor.columns.length > 0
+  ));
+
+  function generateCandidate() {
+    layoutError = '';
+    try {
+      if (!project?.designRequirements) throw new Error($t('spaceforge.layout.briefRequired'));
+      candidate = generateLayoutCandidate(project.designRequirements);
+    } catch (error) {
+      candidate = null;
+      layoutError = error instanceof Error ? error.message : $t('spaceforge.layout.generateFailed');
+    }
+  }
+
+  function acceptCandidate() {
+    layoutError = '';
+    try {
+      const current = get(currentProject);
+      if (!current || !candidate) throw new Error($t('spaceforge.layout.generateFailed'));
+      if (current.floors.find((item) => item.id === current.activeFloorId)?.walls.length) {
+        throw new Error($t('spaceforge.layout.blankFloorOnly'));
+      }
+      const next = applyLayoutCandidate($state.snapshot(current), candidate);
+      applyExternalProject(next, $t('spaceforge.layout.undoLabel'));
+      candidate = null;
+    } catch (error) {
+      layoutError = error instanceof Error ? error.message : $t('spaceforge.layout.generateFailed');
+    }
+  }
 
   async function sendMessage(event: SubmitEvent) {
     event.preventDefault();
@@ -150,6 +187,45 @@
           {#if assistantError}<p role="alert" class="text-xs text-red-700">{assistantError}</p>{/if}
           <button disabled={sending || !draft.trim()} class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white enabled:hover:bg-indigo-700 disabled:opacity-50">{sending ? $t('spaceforge.panel.thinking') : $t('spaceforge.panel.send')}</button>
         </form>
+      </div>
+    {:else if tab === 'layout'}
+      <div class="space-y-3">
+        <p class="text-xs leading-relaxed text-gray-600">{$t('spaceforge.layout.description')}</p>
+        {#if project?.designRequirements}
+          <p class="rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-900">{project.designRequirements.bedrooms} bed · {project.designRequirements.bathrooms} bath · {project.designRequirements.buildingType}</p>
+        {:else}
+          <p class="rounded-md border border-dashed border-gray-300 p-3 text-xs text-gray-500">{$t('spaceforge.layout.briefRequired')}</p>
+        {/if}
+        <button onclick={generateCandidate} disabled={!project?.designRequirements} class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white enabled:hover:bg-indigo-700 disabled:opacity-50">{$t('spaceforge.layout.generate')}</button>
+        {#if candidate}
+          <section class="space-y-2 rounded-lg border border-gray-200 p-2" aria-label={$t('spaceforge.layout.preview')}>
+            <h3 class="text-xs font-semibold text-gray-800">{$t('spaceforge.layout.preview')} · {candidate.rooms.length} {$t('spaceforge.panel.rooms').toLowerCase()}</h3>
+            <svg viewBox={`-20 -20 ${candidateWidth + 40} ${candidateDepth + 40}`} role="img" aria-label={$t('spaceforge.layout.preview')} class="max-h-64 w-full rounded bg-slate-50">
+              {#each candidate.rooms as room (room.id)}
+                <rect x={room.x} y={room.y} width={room.width} height={room.depth} fill={room.role === 'circulation' ? '#eef2ff' : '#f8fafc'} stroke="#cbd5e1" stroke-width="4" />
+                <text x={room.x + room.width / 2} y={room.y + room.depth / 2} text-anchor="middle" dominant-baseline="middle" font-size={Math.min(candidateWidth, candidateDepth) * 0.025} fill="#334155">{room.name}</text>
+              {/each}
+              {#each candidate.walls as wall (wall.id)}
+                <line x1={wall.start.x} y1={wall.start.y} x2={wall.end.x} y2={wall.end.y} stroke="#334155" stroke-width={Math.max(8, Math.min(candidateWidth, candidateDepth) * 0.012)} />
+              {/each}
+              {#each candidate.openings as opening (opening.id)}
+                {@const host = candidate.walls.find((wall) => wall.id === opening.wallId)}
+                {#if host}
+                  {@const px = host.start.x + (host.end.x - host.start.x) * opening.position}
+                  {@const py = host.start.y + (host.end.y - host.start.y) * opening.position}
+                  <circle cx={px} cy={py} r={Math.max(14, Math.min(candidateWidth, candidateDepth) * 0.018)} fill={opening.kind === 'door' ? '#4f46e5' : '#0891b2'} />
+                {/if}
+              {/each}
+            </svg>
+            <p class="text-[11px] leading-relaxed text-amber-800">{$t('spaceforge.layout.warning')}</p>
+            <ul class="list-disc space-y-1 pl-4 text-[11px] text-gray-600">
+              {#each candidate.diagnostics as diagnostic (diagnostic)}<li>{diagnostic}</li>{/each}
+            </ul>
+            {#if floorHasGeometry}<p class="text-xs text-amber-800">{$t('spaceforge.layout.blankFloorOnly')}</p>{/if}
+            <button onclick={acceptCandidate} disabled={floorHasGeometry} class="w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white enabled:hover:bg-emerald-800 disabled:opacity-50">{$t('spaceforge.layout.accept')}</button>
+          </section>
+        {/if}
+        {#if layoutError}<p role="alert" class="text-xs text-red-700">{layoutError}</p>{/if}
       </div>
     {:else if tab === 'context'}
       <div class="space-y-2">
