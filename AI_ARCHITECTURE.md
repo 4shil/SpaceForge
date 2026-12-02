@@ -19,8 +19,9 @@ provider usage when available and label estimates when not.
 
 The existing Node adapter is sufficient; no separate Python API service is justified for AI
 requests. Put routes in `src/routes/api/` and provider clients/orchestration in `src/lib/server/`.
-Declare runtime environment variables in `src/env.ts`; provider credentials must be private server
-variables and must never be returned to the browser or committed. The project is local-first, so
+Declare runtime environment variables in `src/env.ts`; provider credentials are accepted by the
+same-origin settings route and held in bounded server memory behind an opaque HttpOnly cookie. They
+must never be returned to the browser or committed. The project is local-first, so
 the browser sends the server a bounded, validated project context. Do not make paid API calls in
 Phase 0.
 
@@ -73,3 +74,29 @@ mathematical checks and cannot waive them.
 Keep configurable heuristics for typical room sizes, zoning, adjacency, clearances, circulation,
 windows, ventilation and privacy. Label these as design guidance. Legal/code requirements require a
 jurisdiction, source, effective date and maintenance process; do not present heuristics as law.
+
+## Phase 2 implementation status
+
+`src/lib/server/ai/provider.ts` defines the provider boundary and implements streaming
+OpenAI-compatible Chat Completions over HTTP. Settings support OpenAI, OpenRouter and custom
+OpenAI-compatible endpoints. Capability metadata labels structured JSON, function calling,
+multimodal input and usage reporting as model-dependent where they are not guaranteed. Native
+Gemini API calls are not implemented in this phase; settings state this explicitly.
+
+`src/lib/server/ai/session.ts` keeps keys in bounded server memory behind an opaque HttpOnly,
+SameSite cookie. `/api/ai/settings`, `/models`, `/test`, `/chat` and `/render` do not return a key.
+Custom targets require HTTPS and a server-admin hostname allowlist; redirects are rejected.
+Sessions are single-process and cleared on restart. No durable credential backend is configured.
+
+`src/lib/server/ai/instructions.ts` versions assistant instructions. `tools.ts` exposes validated
+read-only project tools plus `submit_requirements`; project facts come from the current bounded
+revision-tagged `ProjectContext`. Calls, iterations, timeouts, concurrency, request rate, image
+size and optional per-request token budgets are bounded. The assistant stores only text history in
+localStorage and sends up to 16 recent turns. Reference images are re-encoded in the browser and
+sent only with disclosure. Provider usage is reported when available; otherwise the UI labels it
+estimated.
+
+Implementation paths: `src/routes/api/ai/`, `src/lib/server/ai/`,
+`src/lib/utils/projectContext.ts`, `src/lib/utils/spatialGraph.ts`, and
+`src/lib/components/ai/SpaceForgeAssistant.svelte`. See `API_CONFIGURATION.md`. No provider is
+called until a user configures one and sends a request.

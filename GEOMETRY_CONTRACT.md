@@ -67,3 +67,23 @@ preferred adjacency, privacy/zoning, exterior-wall access, daylight potential, l
 and style preferences. Constraint failures are explicit and cannot be hidden by a visual score.
 Room polygons may be non-rectangular; wall thickness, shared walls, openings and circulation affect
 clear dimensions and should be accounted for before claiming a fit.
+
+## Phase 2 verified context adapter
+
+`src/lib/utils/projectContext.ts` derives a version-1 read-only context from the current `Project`
+and active `Floor`. It uses `resolveRoomGeometry` so saved room IDs/names are reconciled by boundary
+identity; transient detector IDs are not persisted. Plan XY is centimeters (X right, Y down), wall
+thickness/heights and furniture sizes are centimeters, and resolved native room area is square
+meters. Opening positions remain normalized wall parameters. Furniture bounds are rotated
+axis-aligned boxes; room association tests the furniture origin against detected polygons.
+
+The context exposes a geometry fingerprint, selection/tool, recent undo descriptions, requirements
+provenance and current-floor geometry. `plotBoundaryCm` is explicitly null: OpenPlan3D has no native
+plot object, and saved plot dimensions are requirements, not installed geometry. The building
+envelope is only a bounding box around detected room polygons, not a surveyed boundary.
+
+`src/lib/utils/spatialGraph.ts` computes polygon shared-boundary length independently from opening
+connectivity. A door is a room-to-room connection only when its host wall is shared and its center
+lies on the common boundary. Exterior access comes from doors on detected exterior walls. If wall
+classification falls back because no enclosed room exists, exterior door and entrance reachability
+remain unclassified. This graph is not a code, egress or clearance validation result.

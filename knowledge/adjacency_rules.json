@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "provenance": "configurable architectural heuristic",
+  "rules": [
+    { "rooms": ["kitchen", "dining"], "preference": "near", "weight": 0.7 },
+    { "rooms": ["bedroom", "bedroom"], "preference": "group-private-zone", "weight": 0.5 },
+    { "rooms": ["bathroom", "bedroom"], "preference": "accessible-with-short-circulation", "weight": 0.6 },
+    { "rooms": ["living", "entrance"], "preference": "near-when-appropriate", "weight": 0.4 }
+  ]
+}

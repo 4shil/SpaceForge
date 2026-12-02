@@ -12,5 +12,6 @@ export const variables = defineEnvVars({
 	HANDOFF_BUCKET: { schema: optional },
 	HANDOFF_CORS_ALLOW_LOCAL: { schema: optional },
 	ASSISTANT_SHARES_ENABLED: { schema: optional },
+  SPACEFORGE_CUSTOM_AI_HOSTS: { schema: optional },
 	PUBLIC_ENABLE_ANALYTICS: { public: true, schema: optional }
 });

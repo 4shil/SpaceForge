@@ -43,11 +43,15 @@ test('captures a local design brief and exposes truthful editor context', async 
   });
 
   await page.getByRole('button', { name: 'SpaceForge workspace' }).click();
-  await expect(page.getByText(/AI connection is not available yet/)).toBeVisible();
+  await expect(page.getByText('Not configured')).toBeVisible();
   await page.getByRole('button', { name: 'Spatial context' }).click();
   const workspace = page.getByRole('complementary', { name: 'SpaceForge workspace' });
   await expect(workspace.getByText('Walls', { exact: true })).toBeVisible();
   await expect(workspace.getByText('Doors', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await workspace.getByText('Structured requirements').click();
+  await workspace.getByLabel('Edit plotWidth').fill('16');
+  await expect(workspace.getByLabel('Edit plotWidth')).toHaveValue('16');
 
   await page.getByRole('link', { name: 'Projects', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search projects' });

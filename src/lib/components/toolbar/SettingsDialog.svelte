@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { languages, locale, t, type Locale, type TranslationKey } from '$lib/i18n';
+  import { languages, locale, t, type Locale } from '$lib/i18n';
   import { modalDialog } from '$lib/utils/modalDialog';
   import { projectSettings } from '$lib/stores/settings';
   import type { ProjectSettings } from '$lib/stores/settings';
   import { currentProject, updateProjectDescription, updateProjectName } from '$lib/stores/project';
   import type { Project } from '$lib/models/types';
   import { themePreference, type ThemePreference } from '$lib/stores/theme';
-  import { getGeminiKey, setGeminiKey } from '$lib/stores/aiKeys';
   import OpenAISettings from '$lib/components/ai/OpenAISettings.svelte';
   import FloorElevations from './FloorElevations.svelte';
 
@@ -32,32 +31,6 @@
     updateProjectDescription(projectDescription);
   }
   let activeTab = $state<'project' | 'dimensions' | 'appearance' | 'ai'>('project');
-  let geminiKey = $state('');
-  let geminiKeyVisible = $state(false);
-  let geminiKeySaved = $state(false);
-  let geminiKeyError = $state<TranslationKey | null>(null);
-
-  // Load API keys from localStorage; the editor always mounts this dialog, so blocked storage must not throw.
-  if (typeof window !== 'undefined') {
-    geminiKey = getGeminiKey() ?? '';
-  }
-
-  // Blocked or full storage keeps nothing; say so instead of claiming the key was saved.
-  function saveGeminiKey() {
-    geminiKeyError = null;
-    try { setGeminiKey(geminiKey); } catch { geminiKeyError = 'settings.geminiKeySaveFailed'; return; }
-    geminiKeySaved = true;
-    setTimeout(() => { geminiKeySaved = false; }, 2000);
-  }
-
-  function clearGeminiKey() {
-    geminiKeyError = null;
-    try { setGeminiKey(''); } catch { geminiKeyError = 'settings.geminiKeyRemoveFailed'; return; }
-    geminiKey = '';
-    geminiKeySaved = true;
-    setTimeout(() => { geminiKeySaved = false; }, 2000);
-  }
-
   // A language's text is fetched on first use. If that fails, the picker goes back to the language shown.
   let languageFailed = $state(false);
   async function chooseLanguage(event: Event) {
@@ -339,54 +312,6 @@
           </div>
         {:else if activeTab === 'ai'}
           <div class="space-y-4">
-            <div>
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">{$t('settings.geminiApiKey')}</span>
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">{$t('settings.geminiApiKeyDesc')}</p>
-              <div class="flex gap-2">
-                <div class="relative flex-1">
-                  <input
-                    type={geminiKeyVisible ? 'text' : 'password'}
-                    value={geminiKey}
-                    oninput={(e) => { geminiKey = (e.target as HTMLInputElement).value; geminiKeyError = null; }}
-                    class="w-full px-3 py-2 pr-10 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-mono focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none bg-white dark:bg-gray-700 dark:text-gray-100"
-                    placeholder="AIza..."
-                  />
-                  <button
-                    class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-sm"
-                    onclick={() => geminiKeyVisible = !geminiKeyVisible}
-                    aria-label={geminiKeyVisible ? $t('settings.hideKey') : $t('settings.showKey')}
-                  >
-                    {geminiKeyVisible ? '🙈' : '👁️'}
-                  </button>
-                </div>
-              </div>
-              <div class="flex gap-2 mt-3">
-                <button
-                  class="px-4 py-2 text-sm font-medium bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors"
-                  onclick={saveGeminiKey}
-                >
-                  {geminiKeySaved ? $t('settings.saved') : $t('settings.saveKey')}
-                </button>
-                {#if geminiKey}
-                  <button
-                    class="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 border border-red-300 dark:border-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                    onclick={clearGeminiKey}
-                  >
-                    {$t('settings.remove')}
-                  </button>
-                {/if}
-              </div>
-              {#if geminiKeyError}<p role="alert" class="mt-2 text-xs text-red-600 dark:text-red-400">{$t(geminiKeyError)}</p>{/if}
-            </div>
-            <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-2">{$t('settings.howToGetGeminiKey')}</span>
-              <ol class="text-xs text-gray-500 dark:text-gray-400 space-y-1 list-decimal list-inside">
-                <li>{$t('settings.goTo')} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-blue-500 hover:underline">{$t('settings.goToGoogleAiStudio')}</a></li>
-                <li>{$t('settings.createApiKeyStep')}</li>
-                <li>{$t('settings.copyPasteAbove')}</li>
-              </ol>
-            </div>
-
             <OpenAISettings />
           </div>
         {/if}

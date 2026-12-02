@@ -7,9 +7,7 @@
   import { hasOpenModal } from '$lib/utils/modalDialog';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
-  import { openAISettings, setOpenAIModel } from '$lib/stores/aiKeys';
-  import { generateOpenAIRenderImage, validateOpenAIConfig, getEffectiveModel, normalizeBaseUrl } from '$lib/utils/openaiClient';
-  import OpenAIModelPicker from '$lib/components/ai/OpenAIModelPicker.svelte';
+  import { openAISettings } from '$lib/stores/aiKeys';
   import { activeFloor, currentProject, selectedElementId } from '$lib/stores/project';
   import { triggerTip } from '$lib/stores/onboarding.svelte';
   import type { Floor, Wall, Door, Window as Win, Stair, Point } from '$lib/models/types';
@@ -178,29 +176,12 @@
   const STYLE_OPTIONS = ['photorealistic', 'architectural visualization', 'interior design magazine', 'minimalist', 'scandinavian', 'industrial', 'mid-century modern', 'luxury'];
   const LIGHTING_OPTIONS = ['natural daylight', 'warm afternoon', 'golden hour', 'soft ambient', 'dramatic shadows', 'bright and airy', 'moody evening', 'studio lighting'];
   const MOOD_OPTIONS = ['warm and inviting', 'clean and modern', 'cozy', 'elegant', 'rustic charm', 'sophisticated', 'relaxed', 'vibrant'];
-  let aiProvider = $state<'gemini' | 'openai'>('gemini');
-  let aiModel = $state('gemini-2.5-flash-image');
-  const AI_MODELS = [
-    { id: 'gemini-2.5-flash-image', name: 'Nano Banana (2.5 Flash)', desc: 'viewerAI.modelFast' as TranslationKey },
-    { id: 'gemini-3-pro-image-preview', name: 'Nano Banana Pro (3 Pro)', desc: 'viewerAI.modelBest' as TranslationKey },
-  ];
-  let openaiModel = $state('');
   let renderController: AbortController | null = null;
 
   function cancelAIRender() {
     if (!renderController) return;
     renderController.abort(); renderController = null; aiRendering = false;
     aiRenderError = 'Request cancelled. The provider may still finish and charge for work already started.';
-  }
-
-  function saveRenderModel() {
-    try { setOpenAIModel(openaiModel); }
-    catch { aiRenderError = 'Browser storage is unavailable. This model will be used for this render only.'; }
-  }
-
-  function providerDestination(): string {
-    try { return normalizeBaseUrl($openAISettings.baseUrl); }
-    catch { return $t('viewerAI.invalidProvider'); }
   }
 
   function buildAIPrompt(): string {
@@ -238,7 +219,7 @@
     renderController = controller; aiRendering = true;
     aiRenderResult = null; aiRenderError = null;
     try {
-      const result = aiProvider === 'gemini' ? await runGeminiRender(controller.signal) : await runOpenAIRender(controller.signal);
+      const result = await runOpenAIRender(controller.signal);
       if (renderController === controller) aiRenderResult = result;
     } catch (error) {
       if (renderController === controller) aiRenderError = error instanceof Error ? error.message : 'Rendering failed.';
@@ -247,58 +228,13 @@
     }
   }
 
-  async function runGeminiRender(signal: AbortSignal): Promise<string> {
-    const geminiKey = localStorage.getItem('o3d_gemini_key');
-    if (!geminiKey) {
-      throw new Error('Please add your Gemini API key in Settings → AI first.');
-    }
-
-    const imageDataUrl = captureSceneBase64(1024, 576);
-    const base64Image = imageDataUrl.split(',')[1];
-    const prompt = buildAIPrompt();
-
-    const requestBody: any = {
-      contents: [{
-        parts: [
-          { inlineData: { mimeType: 'image/png', data: base64Image } },
-          { text: prompt }
-        ]
-      }],
-      generationConfig: {
-        responseModalities: ['TEXT', 'IMAGE'],
-      }
-    };
-    requestBody.generationConfig.imageConfig = { aspectRatio: '16:9' };
-
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${aiModel}:generateContent?key=${geminiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(requestBody),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
-      credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
-    });
-
-    if (!response.ok) {
-      const err = await response.text();
-      throw new Error(`API error: ${response.status} — ${err}`);
-    }
-
-    const data = await response.json();
-    const parts = data.candidates?.[0]?.content?.parts ?? [];
-    const imagePart = parts.find((p: any) => p.inlineData?.mimeType?.startsWith('image/'));
-    if (imagePart) {
-      return `data:${imagePart.inlineData.mimeType};base64,${imagePart.inlineData.data}`;
-    } else {
-      const textPart = parts.find((p: any) => p.text && !p.thought);
-      throw new Error(textPart?.text || 'No image returned. Try a different model or prompt.');
-    }
-  }
-
   async function runOpenAIRender(signal: AbortSignal): Promise<string> {
-    const config = { ...get(openAISettings), model: openaiModel };
-    validateOpenAIConfig(config);
     const imageDataUrl = captureSceneBase64(1024, 576);
-    return generateOpenAIRenderImage(config, imageDataUrl.split(',')[1], buildAIPrompt(), fetch, signal);
+    const response = await fetch('/api/ai/render', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: imageDataUrl.split(',')[1], prompt: buildAIPrompt() }), signal });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error ?? 'AI image generation failed.');
+    if (typeof data.image !== 'string') throw new Error('The image provider returned no preview.');
+    return data.image;
   }
 
   function downloadAIRender() {
@@ -2341,9 +2277,9 @@
   }
 
   onMount(() => {
-    const stopAISettings = openAISettings.subscribe(config => {
+    const stopAISettings = openAISettings.subscribe(() => {
       cancelAIRender();
-      openaiModel = getEffectiveModel(config);
+      // Server-backed settings remain authoritative; changing provider settings cancels an active render.
     });
     // Without WebGL nothing below may start: every listener, observer and frame reaches the renderer.
     if (!init()) { stopAISettings(); return; }
@@ -2651,32 +2587,10 @@
         <div class="border-t border-gray-700 px-3 py-3 space-y-2">
           <div class="text-xs font-medium text-white">{$t('viewerAI.title')}</div>
 
-          <!-- Provider toggle -->
-          <div class="flex rounded-lg overflow-hidden border border-gray-700">
-            <button
-              class="flex-1 text-xs py-1.5 font-medium transition-colors {aiProvider === 'gemini' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-gray-200'}"
-              onclick={() => { cancelAIRender(); aiProvider = 'gemini'; }}
-            >Gemini</button>
-            <button
-              class="flex-1 text-xs py-1.5 font-medium transition-colors {aiProvider === 'openai' ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-gray-200'}"
-              onclick={() => { cancelAIRender(); aiProvider = 'openai'; }}
-            >OpenAI</button>
+          <div class="space-y-2">
+            <p class="text-xs text-gray-300">{$t('viewerAI.serverSetup')}</p>
+            <p class="text-xs text-gray-400">{$t('viewerAI.disclosure')}</p>
           </div>
-
-          {#if aiProvider === 'gemini'}
-            <label class="block">
-              <span class="text-[10px] text-gray-400 block mb-1">{$t('viewerAI.model')}</span>
-              <select bind:value={aiModel} disabled={aiRendering} class="w-full bg-gray-800 text-gray-200 text-xs rounded px-1.5 py-1.5 border border-gray-700">
-                {#each AI_MODELS as m}<option value={m.id}>{m.name} — {$t(m.desc)}</option>{/each}
-              </select>
-            </label>
-          {:else}
-            <div class="text-gray-200 space-y-2">
-              <p class="text-xs break-all">{$t('viewerAI.provider', { destination: providerDestination() })}</p>
-              <OpenAIModelPicker config={$openAISettings} bind:model={openaiModel} id="render-openai-model" disabled={aiRendering} onchange={saveRenderModel} />
-              <p class="text-xs text-gray-400">{$t('viewerAI.disclosure')}</p>
-            </div>
-          {/if}
 
           <div class="grid grid-cols-3 gap-2">
             <label class="block">

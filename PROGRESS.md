@@ -100,12 +100,32 @@ Validation on Node 26.13.1 / npm 11.20.0:
 
 The inherited cross-browser suite had outdated dashboard-title assertions and treated the new static
 SpaceForge mark as a project thumbnail. Updated those expectations to match current behavior. The
-focused language/library/thumbnail Chromium suite passed 36/36. Phase 1 was merged with current
-`origin/main` in branch commit `1fa6440`, resolving PR #3's merge conflicts; full PR CI remains to be
-checked.
+focused language/library/thumbnail Chromium suite passed 36/36. Phase 1 PR #3 was merged to `main`
+at `acb354b` on 2026-12-02.
 
 PR #3's CI audit gate then exposed five new high/critical advisories against transitive
 `websocket-driver@0.7.5`. Backported Phase 2's compatible lockfile-only remediation to the Phase 1
 base (`websocket-driver@0.8.3`, `websocket-extensions@0.3.0`); no audit exception was added. Local
 Windows cannot run `npm run audit:gate` because its script invokes `npm` without the `.cmd` suffix;
 verify the audit in CI.
+
+## Phase 2 — AI API and spatial intelligence
+
+- [x] Implemented provider-independent server orchestration with OpenAI-compatible streaming for
+  OpenAI, OpenRouter, and administrator-allowlisted custom HTTPS endpoints. Native Gemini protocol
+  support remains pending.
+- [x] Added server-memory credential sessions, capability/model discovery, connection testing,
+  configurable request budgets, cancellation, bounded retries, SSE events, and sanitized failures.
+- [x] Added validated provenance-aware AI requirements nested under the existing Phase 1 brief,
+  preserving compatibility with current main and existing project packages.
+- [x] Added live native project context, revision fingerprints, room graph with distinct physical
+  adjacency and doorway connectivity, typed read-only tools, guidelines, image reference handling,
+  and bounded tool runtime. No geometry mutation or layout generation was added.
+- [x] Added deterministic context/provider/security/schema tests, browser assistant flows,
+  evaluation prompts, API configuration docs, and Phase 2 report.
+
+Phase 2 completion is based on `origin/main` at `acb354b` and published on
+`phase/02-ai-context-completion`. [PR #6](https://github.com/4shil/SpaceForge/pull/6) is open against
+`main`; its required `build` check is queued. Live API verification remains pending because
+credentials and a spending budget were not provided. The full suite retains two unchanged upstream
+`tests/skill-examples.test.ts` failures.

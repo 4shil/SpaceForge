@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "provenance": "conceptual heuristic; climate-specific design and local requirements must be reviewed separately",
+  "guidance": [
+    "Exterior wall access may provide an opportunity for an opening; it does not prove adequate ventilation.",
+    "Cross-ventilation generally requires openings on distinct pressure-exposed sides.",
+    "Consider privacy, noise, rain exposure and local climate before recommending openings."
+  ]
+}
