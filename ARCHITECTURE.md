@@ -95,3 +95,23 @@ orchestration.
 - This is a bounded row-grid strategy search, not a complete CP-SAT solver. It returns infeasibility
   for requests it cannot fit, supports up to 18 spaces and at most three candidates, and makes no
   construction/code compliance claim. Phase 4 owns scoring and broader optimization.
+
+## Phase 4 candidate analysis
+
+- `src/lib/models/layoutAnalysis.ts` computes five explainable metrics over the Phase 3 candidate:
+  configured-envelope efficiency, entry-to-room door-graph convenience, public/private heuristic
+  separation, exterior-window presence, and measurable preferred-size/adjacency matches.
+- Every result carries raw and normalized values, configured weight, normalized weighted contribution,
+  evidence, explanation and limitations. Missing metrics do not receive a perfect score; aggregate
+  weights are renormalized over available metrics and coverage is reported. A candidate failing
+  `validateLayoutCandidate` cannot receive an overall score or appear in ranked alternatives.
+- The TypeScript row-grid search now evaluates feasible row partitions and selects the best per
+  balanced/compact/privacy heuristic within the existing hard timeout. It retains the version-2
+  candidate contract, cancellation and authoritative hard validator. `rankLayoutCandidates` then
+  applies user-adjustable metric weights to the returned set.
+- Workspace Analysis provides adjustable priorities and geometry-backed report cards. Alternatives
+  display actual SVG candidate geometry. Toggles for zones, shared-wall adjacency, door-graph paths,
+  exterior walls and recommendations apply to this candidate preview only; edited live projects show
+  detected native room facts, not invented candidate scores. No geometry changes occur during analysis.
+- Design observations are deterministic, cite room IDs/evidence and do not apply automatic fixes.
+  Lighting is exterior-window potential only; no sun, ventilation or code model is implemented.

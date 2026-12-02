@@ -174,6 +174,29 @@ saved rectangular plot dimensions as the usable envelope with zero setbacks; Ope
 native plot object. It is a bounded row-grid search, not a complete CP-SAT optimizer, and does not
 certify accessibility, egress, local code or construction suitability.
 
-Phase 3 is proposed in [PR #8](https://github.com/4shil/SpaceForge/pull/8), targeting `main` from
-`phase/03-generation`. The live PR records required CI and merge status. Do not push or merge
-directly to `main`.
+Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge commit
+`b6c79b1d9722377bd304da57e1e50b4b8e72c329`.
+
+## Phase 4 — Intelligent layout optimization and design analysis
+
+- [x] Started `phase/04-optimization` from `origin/main` at merged Phase 3 commit `b6c79b1`.
+- [x] Added deterministic weighted metrics, evidence and limitations in `src/lib/models/layoutAnalysis.ts`.
+  Invalid candidates have no aggregate score and are excluded from ranking. Unknown metrics are
+  unavailable; score weights are renormalized over known metrics and coverage is reported.
+- [x] Added ranked alternative cards with actual geometric SVG previews, configurable priorities,
+  candidate preview overlays and evidence-based privacy/window/circulation observations. The row-grid
+  search now evaluates feasible partitions and retains the best per strategy; Phase 3 hard checks and
+  acceptance validation remain authoritative.
+- [x] Added 30-case synthetic benchmark. Same-machine single-run comparison: Phase 3 first-feasible
+  search scored 58.00/100 at 383.21 ms average; Phase 4 search scored 59.76/100 at 761.85 ms average.
+  Both yielded 24/30 feasible briefs, 70 valid candidates and 2.33 candidates per brief. Phase 4
+  explored 48.5 partitions on average versus 23.0. This indicates a modest score gain at roughly 2x
+  search time; it is not a statistically significant result.
+- [x] Focused checks: `npm.cmd run check` passed with zero Svelte diagnostics; layout analysis,
+  generation and 30-case benchmark suites passed 15/15 tests.
+- [x] `npm.cmd run check` passed with zero Svelte diagnostics; production build passed; Chromium
+  generation/analysis workflow passed 1/1 and captured 1366×768 / 1920×1080 screenshots.
+- [x] Full suite with `--maxWorkers=4`: 2,118 passed and 2 inherited `skill-examples.test.ts`
+  assertions failed across 220 files. The transient undo-message timeout seen with default worker
+  saturation passed in the bounded run. Cross-browser failures and known analysis limitations are
+  documented in `PHASE_4_REPORT.md`.

@@ -7,6 +7,7 @@
   import SpaceForgeAssistant from '$lib/components/ai/SpaceForgeAssistant.svelte';
   import { generateLayoutCandidates, layoutProjectRevision, type LayoutCandidate } from '$lib/models/layoutCandidate';
   import { acceptLayoutCandidate } from '$lib/utils/layoutTransactions';
+  import { analyzeLayoutCandidate, DEFAULT_ANALYSIS_WEIGHTS, rankLayoutCandidates, type AnalysisWeights } from '$lib/models/layoutAnalysis';
 
   let { onclose }: { onclose: () => void } = $props();
   type PanelTab = 'assistant' | 'generate' | 'context' | 'analysis' | 'alternatives' | 'revisions';
@@ -84,6 +85,27 @@
   let accepting = $state(false);
   let hasEditableGeometry = $derived(!!floor && floor.walls.length + floor.rooms.length + floor.doors.length + floor.windows.length + floor.furniture.length + floor.stairs.length + floor.columns.length > 0);
   let selectedCandidate = $derived(candidates.find(candidate => candidate.id === selectedCandidateId) ?? candidates[0] ?? null);
+  let analysisWeights = $state<AnalysisWeights>({ ...DEFAULT_ANALYSIS_WEIGHTS });
+  let priorityProfile = $state<'balanced' | 'compact' | 'open' | 'privacy' | 'kerala'>('balanced');
+  let showZones = $state(true);
+  let showAdjacency = $state(false);
+  let showConnectivity = $state(false);
+  let showExteriorAccess = $state(false);
+  let showFindings = $state(true);
+  let rankedCandidates = $derived(project?.designRequirements ? rankLayoutCandidates(candidates, analysisWeights, project.designRequirements) : rankLayoutCandidates(candidates, analysisWeights));
+  let selectedAnalysis = $derived(selectedCandidate ? analyzeLayoutCandidate(selectedCandidate, analysisWeights, project?.designRequirements) : null);
+
+  function restoreAnalysisWeights() { priorityProfile = 'balanced'; analysisWeights = { ...DEFAULT_ANALYSIS_WEIGHTS }; }
+  function applyPriorityProfile() {
+    const presets: Record<typeof priorityProfile, AnalysisWeights> = {
+      balanced: DEFAULT_ANALYSIS_WEIGHTS,
+      compact: { spaceEfficiency: 35, connectivity: 25, privacy: 15, exteriorAccess: 10, preferences: 15 },
+      open: { spaceEfficiency: 20, connectivity: 25, privacy: 15, exteriorAccess: 20, preferences: 20 },
+      privacy: { spaceEfficiency: 15, connectivity: 20, privacy: 35, exteriorAccess: 15, preferences: 15 },
+      kerala: { spaceEfficiency: 20, connectivity: 20, privacy: 25, exteriorAccess: 20, preferences: 15 },
+    };
+    analysisWeights = { ...presets[priorityProfile] };
+  }
 
   async function generateDesign() {
     if (!project || !floor || !project.designRequirements || generationState === 'running' || hasEditableGeometry) return;
@@ -109,7 +131,8 @@
       else if (result.status === 'infeasible') generationState = 'infeasible';
       else generationState = 'feasible';
       candidates = result.candidates;
-      selectedCandidateId = result.candidates[0]?.id ?? '';
+      const ranking = projectSnapshot.designRequirements ? rankLayoutCandidates(result.candidates, analysisWeights, projectSnapshot.designRequirements) : rankLayoutCandidates(result.candidates, analysisWeights);
+      selectedCandidateId = ranking[0]?.candidate.id ?? result.candidates[0]?.id ?? '';
       generationIssues = result.blockingIssues;
       generationDiagnostics = result.diagnostics;
     } catch (error) {
@@ -157,10 +180,24 @@
     return '#f1f2f4';
   }
 
+  function roomCenter(candidate: LayoutCandidate, id: string) {
+    const room = candidate.rooms.find(item => item.id === id);
+    return room ? { x: room.rect.x + room.rect.width / 2, y: room.rect.y + room.rect.depth / 2 } : null;
+  }
+
   function strategyLabel(strategy: LayoutCandidate['strategy']): string {
     if (strategy === 'compact') return $t('spaceforge.generation.strategy.compact');
     if (strategy === 'privacy') return $t('spaceforge.generation.strategy.privacy');
     return $t('spaceforge.generation.strategy.balanced');
+  }
+
+  function analysisMetricLabel(id: string): string {
+    if (id === 'spaceEfficiency') return $t('sf.metricEfficiency');
+    if (id === 'connectivity') return $t('sf.metricConnectivity');
+    if (id === 'privacy') return $t('sf.metricPrivacy');
+    if (id === 'exteriorAccess') return $t('sf.metricExterior');
+    if (id === 'preferences') return $t('sf.metricPreferences');
+    return $t('sf.analysisTitle');
   }
 
   function openingPoint(candidate: LayoutCandidate, opening: LayoutCandidate['openings'][number]) {
@@ -231,15 +268,26 @@
           {#if selectedCandidate}
             <section class="space-y-2 border border-gray-200 p-2" aria-label={$t('spaceforge.generation.preview')}>
               <div class="flex items-center justify-between"><h4 class="text-[11px] font-semibold">{$t('spaceforge.generation.preview')}</h4><span class="text-[10px] text-emerald-700">{$t('spaceforge.generation.validated')}</span></div>
+              <div class="flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-gray-600">
+                <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showZones} />{$t('sf.overlayZones')}</label>
+                <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showAdjacency} />{$t('sf.overlayAdjacency')}</label>
+                <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showConnectivity} />{$t('sf.overlayConnectivity')}</label>
+                <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showExteriorAccess} />{$t('sf.overlayExterior')}</label>
+                <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showFindings} />{$t('sf.overlayFindings')}</label>
+              </div>
               <div class="overflow-hidden border border-gray-100 bg-white p-2">
                 <svg viewBox={`0 0 ${selectedCandidate.plotConstraints.widthCm} ${selectedCandidate.plotConstraints.depthCm}`} role="img" aria-label={$t('spaceforge.generation.preview')} class="mx-auto block max-h-[300px] w-full">
                   <rect x="0" y="0" width={selectedCandidate.plotConstraints.widthCm} height={selectedCandidate.plotConstraints.depthCm} fill="#ffffff" />
                   {#each selectedCandidate.rooms as room (room.id)}
-                    <rect x={room.rect.x} y={room.rect.y} width={room.rect.width} height={room.rect.depth} fill={roomColor(room.role)} />
+                    <rect x={room.rect.x} y={room.rect.y} width={room.rect.width} height={room.rect.depth} fill={showZones ? roomColor(room.role) : '#ffffff'} />
                   {/each}
                   {#each selectedCandidate.walls as wall (wall.id)}
                     <line x1={wall.start.x} y1={wall.start.y} x2={wall.end.x} y2={wall.end.y} stroke="#31343a" stroke-width={wall.thicknessCm} stroke-linecap="square" />
+                    {#if showExteriorAccess && wall.exterior}<line x1={wall.start.x} y1={wall.start.y} x2={wall.end.x} y2={wall.end.y} stroke="#e2a300" stroke-width="4" />{/if}
                   {/each}
+                  {#if showAdjacency}{#each selectedCandidate.rooms as room (room.id)}{#each room.adjacentRoomIds.filter(id => room.id < id) as adjacentId (`${room.id}-${adjacentId}`)}{@const a = roomCenter(selectedCandidate, room.id)}{@const b = roomCenter(selectedCandidate, adjacentId)}{#if a && b}<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#6d5bd0" stroke-width="14" stroke-dasharray="26 16" opacity="0.55" />{/if}{/each}{/each}{/if}
+                  {#if showConnectivity}{#each selectedCandidate.circulation as link (`${link.fromRoomId}-${link.toRoomId}`)}{@const a = roomCenter(selectedCandidate, link.fromRoomId)}{@const b = roomCenter(selectedCandidate, link.toRoomId)}{#if a && b}<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#15803d" stroke-width="10" stroke-dasharray="16 12" opacity="0.6" />{/if}{/each}{/if}
+                  {#if showFindings && selectedAnalysis}{#each selectedAnalysis.recommendations as finding (finding.id)}{#each finding.roomIds as roomId (`${finding.id}-${roomId}`)}{@const room = selectedCandidate.rooms.find(item => item.id === roomId)}{#if room}<rect x={room.rect.x} y={room.rect.y} width={room.rect.width} height={room.rect.depth} fill="none" stroke="#d97706" stroke-width="18" stroke-dasharray="30 20" />{/if}{/each}{/each}{/if}
                   {#each selectedCandidate.openings as opening (opening.id)}
                     {@const point = openingPoint(selectedCandidate, opening)}
                     {#if point}
@@ -303,12 +351,49 @@
       </div>
     {:else if tab === 'analysis'}
       <div class="space-y-3">
-        <div class="rounded-lg border border-gray-200 p-3"><p class="text-xs text-gray-500">{$t('spaceforge.panel.wallLength')}</p><p class="mt-1 text-lg font-semibold tabular-nums">{measuredLength.toFixed(2)} m</p></div>
-        <p class="text-[11px] leading-relaxed text-gray-500">{$t('spaceforge.panel.unitNote')}</p>
-        <p class="rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">{$t('spaceforge.panel.unavailable')}</p>
+        <div class="flex items-center justify-between"><h3 class="text-sm font-semibold">{$t('sf.analysisTitle')}</h3><button type="button" class="text-[10px] text-indigo-700" onclick={restoreAnalysisWeights}>{$t('sf.restoreWeights')}</button></div>
+        <label class="block text-[10px] text-gray-600">{$t('sf.priorityPreset')}<select bind:value={priorityProfile} onchange={applyPriorityProfile} class="mt-1 w-full border border-gray-300 bg-white px-2 py-1.5 text-xs"><option value="balanced">{$t('sf.presetBalanced')}</option><option value="compact">{$t('sf.presetCompact')}</option><option value="open">{$t('sf.presetOpen')}</option><option value="privacy">{$t('sf.presetPrivacy')}</option><option value="kerala">{$t('sf.presetKerala')}</option></select></label>
+        <p class="text-[10px] leading-4 text-gray-500">{$t('sf.analysisGrounded')}</p>
+        {#if selectedAnalysis}
+          <section class="border border-gray-200 p-3" aria-label={$t('sf.analysisTitle')}>
+            <div class="flex items-end justify-between"><span class="text-xs text-gray-500">{$t('sf.overallScore')}</span><strong class="text-2xl tabular-nums">{selectedAnalysis.overallScore?.toFixed(0) ?? '—'}<span class="text-xs font-normal text-gray-500"> / 100</span></strong></div>
+            <p class="mt-1 text-[10px] text-gray-500">{$t('sf.metricCoverage')}: {(selectedAnalysis.coverage * 100).toFixed(0)}% · {selectedAnalysis.hardValid ? $t('spaceforge.generation.validated') : selectedAnalysis.hardErrors.join(' ')}</p>
+          </section>
+          <div class="space-y-2">{#each selectedAnalysis.metrics as metric (metric.id)}
+            <div class="border border-gray-100 p-2">
+              <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium">{analysisMetricLabel(metric.id)}</span><span class="text-xs tabular-nums">{metric.normalizedScore === null ? $t('sf.unavailable') : `${metric.normalizedScore.toFixed(0)} / 100`}</span></div>
+              <div class="mt-1 flex items-center gap-2"><input aria-label={`${analysisMetricLabel(metric.id)} weight`} type="range" min="0" max="50" step="1" bind:value={analysisWeights[metric.id]} class="min-w-0 flex-1 accent-indigo-600" /><span class="w-8 text-right text-[10px] tabular-nums text-gray-500">{analysisWeights[metric.id]}%</span></div>
+              <p class="mt-1 text-[10px] leading-4 text-gray-500">{metric.explanation}</p>
+              {#if metric.evidence.length}<p class="mt-1 text-[10px] leading-4 text-gray-600">{metric.evidence.join(' · ')}</p>{/if}
+              {#if metric.limitation}<p class="mt-1 text-[10px] italic leading-4 text-gray-400">{metric.limitation}</p>{/if}
+            </div>
+          {/each}</div>
+          <section class="space-y-2 border-t border-gray-200 pt-3"><h4 class="text-xs font-semibold">{$t('sf.recommendations')}</h4>
+            {#if selectedAnalysis.recommendations.length}{#each selectedAnalysis.recommendations as item (item.id)}<article class="border-l-2 border-amber-400 bg-amber-50/60 p-2"><p class="text-[11px] font-medium">{item.finding}</p><p class="mt-1 text-[10px] leading-4 text-gray-600">{item.evidence}</p><p class="mt-1 text-[10px] leading-4 text-gray-600">{item.improvement}</p></article>{/each}{:else}<p class="text-[10px] text-gray-500">{$t('sf.noRecommendations')}</p>{/if}
+          </section>
+          <dl class="grid grid-cols-2 gap-2 text-[10px]">{#each [[ $t('sf.envelopeArea'), `${selectedAnalysis.values.envelopeAreaM2.toFixed(1)} m²` ], [ $t('sf.usableArea'), `${selectedAnalysis.values.usableRoomAreaM2.toFixed(1)} m²` ], [ $t('sf.circulationArea'), `${selectedAnalysis.values.circulationAreaM2.toFixed(1)} m²` ], [ $t('sf.roomInventory'), selectedAnalysis.values.roomCount ]] as [label, value]}<div class="border border-gray-100 p-2"><dt class="text-gray-500">{label}</dt><dd class="mt-1 font-medium tabular-nums">{value}</dd></div>{/each}</dl>
+          <section class="space-y-1 border-t border-gray-200 pt-3"><h4 class="text-xs font-semibold">{$t('sf.roomDimensions')}</h4>{#each selectedCandidate.rooms.filter(room => room.role !== 'circulation') as room (room.id)}<div class="flex items-center justify-between gap-2 border-b border-gray-100 py-1 text-[10px]"><span class="truncate">{room.name}</span><span class="shrink-0 tabular-nums text-gray-600">{(room.clear.width / 100).toFixed(2)} × {(room.clear.depth / 100).toFixed(2)} m · {room.clear.areaM2.toFixed(1)} m²</span></div>{/each}</section>
+        {:else if spatial}
+          <section class="space-y-2 border border-gray-200 p-3"><p class="text-xs font-semibold">{$t('sf.currentGeometry')}</p><p class="text-[10px] leading-4 text-gray-500">{$t('sf.currentGeometryNote')}</p><p class="text-xs">{spatial.rooms.length} {$t('sf.detectedRooms')} · {measuredLength.toFixed(2)} m {$t('spaceforge.panel.wallLength')}</p>
+            {#each spatial.rooms as room (room.id)}<div class="flex justify-between gap-2 border-t border-gray-100 pt-1 text-[10px]"><span>{room.name}</span><span class="tabular-nums">{room.areaM2.toFixed(1)} m²</span></div>{/each}
+          </section>
+          <p class="text-[10px] leading-4 text-gray-500">{$t('sf.generateForScoring')}</p>
+        {:else}<p class="text-[11px] text-gray-500">{$t('sf.noAnalysis')}</p>{/if}
       </div>
     {:else if tab === 'alternatives'}
-      <p class="rounded-lg border border-dashed border-gray-300 p-4 text-xs leading-relaxed text-gray-500">{$t('spaceforge.panel.alternativesUnavailable')}</p>
+      <div class="space-y-3"><div><h3 class="text-sm font-semibold">{$t('sf.compareAlternatives')}</h3><p class="mt-1 text-[10px] leading-4 text-gray-500">{$t('sf.compareNote')}</p></div>
+        {#if rankedCandidates.length}{#each rankedCandidates as item, index (item.candidate.id)}
+          <button type="button" aria-pressed={selectedCandidateId === item.candidate.id} onclick={() => { selectedCandidateId = item.candidate.id; tab = 'generate'; }} class={`w-full border p-3 text-left ${selectedCandidateId === item.candidate.id ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-200 hover:bg-gray-50'}`}>
+            <div class="flex items-center justify-between"><span class="text-xs font-semibold">#{index + 1} · {strategyLabel(item.candidate.strategy)}</span><span class="text-sm font-semibold tabular-nums">{item.analysis.overallScore?.toFixed(0) ?? '—'}</span></div>
+            <p class="mt-1 text-[10px] text-gray-500">{item.candidate.rooms.length} {$t('spaceforge.generation.spaces')} · {item.analysis.values.usableRoomAreaM2.toFixed(1)} m² · {$t('sf.coverage')} {(item.analysis.coverage * 100).toFixed(0)}%</p>
+            <div class="mt-2 grid grid-cols-2 gap-x-2 gap-y-1">{#each item.analysis.metrics as metric (metric.id)}<span class="flex justify-between gap-1 text-[9px] text-gray-600"><span class="truncate">{analysisMetricLabel(metric.id)}</span><span class="tabular-nums">{metric.normalizedScore?.toFixed(0) ?? '—'}</span></span>{/each}</div>
+            <svg viewBox={`0 0 ${item.candidate.plotConstraints.widthCm} ${item.candidate.plotConstraints.depthCm}`} aria-hidden="true" class="mt-2 h-24 w-full border border-gray-100 bg-white p-1">
+              {#each item.candidate.rooms as room (room.id)}<rect x={room.rect.x} y={room.rect.y} width={room.rect.width} height={room.rect.depth} fill={roomColor(room.role)} />{/each}
+              {#each item.candidate.walls as wall (wall.id)}<line x1={wall.start.x} y1={wall.start.y} x2={wall.end.x} y2={wall.end.y} stroke="#31343a" stroke-width={wall.thicknessCm} stroke-linecap="square" />{/each}
+            </svg>
+          </button>
+        {/each}{:else}<p class="border border-dashed border-gray-300 p-4 text-xs leading-relaxed text-gray-500">{$t('sf.generateToCompare')}</p>{/if}
+      </div>
     {:else}
       {#if history.entries.length}
         <ol class="space-y-2">{#each [...history.entries].reverse() as entry, index (`${entry.timestamp}-${index}`)}<li class="rounded-md border border-gray-100 px-3 py-2 text-xs text-gray-600">{entry.description}</li>{/each}</ol>

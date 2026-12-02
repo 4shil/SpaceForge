@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "description": "Deterministic synthetic residential layout benchmark. The Cartesian product expands to 30 briefs; fixed seeds are derived from case indices.",
+  "dimensionsMeters": [[9, 8], [10, 9], [12, 10], [15, 12], [18, 14]],
+  "roomProfiles": [
+    { "name": "compact-one-bedroom", "bedrooms": 1, "bathrooms": 1, "kitchen": true, "livingRoom": true, "diningRoom": false, "additionalRooms": [] },
+    { "name": "two-bedroom-family", "bedrooms": 2, "bathrooms": 1, "kitchen": true, "livingRoom": true, "diningRoom": true, "additionalRooms": [] },
+    { "name": "three-bedroom-family", "bedrooms": 3, "bathrooms": 2, "kitchen": true, "livingRoom": true, "diningRoom": true, "additionalRooms": [] },
+    { "name": "one-bedroom-with-study", "bedrooms": 1, "bathrooms": 1, "kitchen": true, "livingRoom": true, "diningRoom": false, "additionalRooms": ["Study"] },
+    { "name": "two-bedroom-with-office", "bedrooms": 2, "bathrooms": 2, "kitchen": true, "livingRoom": true, "diningRoom": false, "additionalRooms": ["Home office"] },
+    { "name": "three-bedroom-with-study", "bedrooms": 3, "bathrooms": 2, "kitchen": true, "livingRoom": true, "diningRoom": true, "additionalRooms": ["Study"] }
+  ],
+  "seedBase": 4100,
+  "timeoutMs": 1200,
+  "measurements": ["feasibleBriefs", "validCandidates", "meanWeightedScore", "meanCandidateDurationMs", "meanExploredLayouts", "distinctCandidatesPerBrief"]
+}

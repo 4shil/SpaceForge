@@ -59,7 +59,28 @@ metadata against detected wall loops, and verifies the result with `readProject`
 
 The solver treats a user rectangular plot brief as the usable building envelope, with zero setbacks.
 This is an explicit assumption, not a native plot boundary or survey. It uses a deterministic
-row-grid strategy search, not OR-Tools or a complete floor-plan solver.
+row-grid strategy search, not OR-Tools or a complete floor-plan solver. Phase 4 evaluates feasible
+row partitions before selecting the best result for each existing strategy. Strategy objectives are
+soft heuristics only; minimum room geometry, opening checks and connectivity remain hard gates.
+
+## Phase 4 analysis contract
+
+`analyzeLayoutCandidate` accepts a `LayoutCandidate`, optional in-memory metric weights and optional
+saved `DesignRequirements`. It first runs `validateLayoutCandidate`. Failed candidates retain hard
+errors and receive `overallScore: null`; `rankLayoutCandidates` excludes them. Scores are transient
+analysis results and are not added to project serialization.
+
+The envelope-efficiency denominator is the Phase 3 configured rectangular building envelope, not
+plot area. The numerator sums `clear.areaM2` for all candidate cells, including explicit circulation;
+circulation is reported separately. Connectivity derives from door opening edges. Adjacency derives
+from shared candidate wall references. Exterior lighting potential derives from generated exterior
+window associations. It is not a daylight calculation. Missing input is unavailable and excluded
+from weighted-score normalization; `coverage` exposes the share of configured weight represented.
+
+Zone, adjacency, door-path, exterior-wall and finding overlays are transient SVG overlays in the
+candidate preview. They do not change native editor geometry, serialization, undo history or the
+project. All selected proposals remain subject to the Phase 3 revision check and authoritative hard
+validator before acceptance.
 
 ## Future operation contract
 

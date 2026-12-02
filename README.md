@@ -353,3 +353,12 @@ see [docs/assistant-shares.md](docs/assistant-shares.md).
 A separate `/render-lab` page tests Blender-prepared GLB scenes with Three.js
 interactive rendering and progressive GPU path tracing. It reads local files
 without uploading them. See [developer setup and limitations](docs/render-lab.md).
+
+### Layout analysis
+
+Generated alternatives can be compared using geometry-derived area, door-graph, zoning, exterior
+window and saved-preference metrics. Weights are adjustable and missing data is shown as unavailable.
+The Phase 3 bounded TypeScript row-grid generator remains the source of candidates; analysis does not
+modify the live project. Scores are design heuristics, not daylight simulation, building-code checks
+or construction certification. See [Phase 4 report](PHASE_4_REPORT.md) and the reproducible
+[30-brief benchmark fixture](evaluation/layout-optimization-benchmark-v1.json).

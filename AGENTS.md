@@ -110,3 +110,18 @@ do not repeat completed audits unless new code changes the finding.
   Playwright (`tests/browser/spaceforge-generation.spec.ts`) because browser tests serve `build/`.
 - Solver scope is a bounded deterministic row-grid search, not OR-Tools or a general optimizer.
   Keep timeout/space bounds and report infeasibility rather than dropping required rooms.
+
+## Phase 4 layout analysis
+
+- `src/lib/models/layoutAnalysis.ts` scores only versioned `LayoutCandidate` geometry. Call
+  `validateLayoutCandidate` before treating a score as eligible; invalid candidates have no overall
+  score and are excluded from ranking. Unknown metrics stay unavailable and weight coverage is shown.
+- Scores are explainable heuristics, not code checks or daylight simulation. Preserve metric evidence,
+  limitations and configurable weights. Keep generation proposals separate from the live project.
+- Phase 4 grid search evaluates feasible row partitions and chooses a deterministic best candidate per
+  strategy. Preserve its 2 s cap, cancellation and hard validation; do not label the solver CP-SAT.
+- `tests/layout-optimization-benchmark.test.ts` expands the versioned 30-case fixture under
+  `evaluation/layout-optimization-benchmark-v1.json`. Record the environment and actual output in
+  the Phase report; do not call a single run an improvement over the Phase 3 baseline.
+- The analysis preview overlays are candidate-only SVG annotations. Do not claim they are native
+  editor overlays or use them to mutate geometry. Keep Phase 3 acceptance and revision checks intact.
