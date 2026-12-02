@@ -1,9 +1,10 @@
 # SpaceForge
 
-SpaceForge is an AI-native architectural design studio being built on the editable 2D/3D
-OpenPlan3D floor-plan editor. The original editor remains intact and usable. Phase 2 adds server-side
-AI requirements understanding and read-only answers grounded in the current project; automatic
-layout generation and visual review remain future work.
+SpaceForge is an AI-native architectural design studio built on the editable 2D/3D OpenPlan3D
+floor-plan editor. The original editor remains intact and usable. The assistant can understand
+requirements and answer questions from the current project; a bounded deterministic generator can
+propose validated native single-floor residential layouts for review and one-step acceptance. AI
+provider-driven geometry edits, advanced optimization and visual self-correction remain future work.
 
 **Upstream:** [OpenPlan3D](https://github.com/laanlabs/openPlan3D), licensed under MIT.
 SpaceForge retains the upstream license, project format compatibility and attribution.
@@ -12,6 +13,15 @@ SpaceForge retains the upstream license, project format compatibility and attrib
 
 Use Node 24 as declared in `.nvmrc`, then run `npm ci`, `npm run dev`, `npm run check`,
 `npm test`, and `NODE_ENV=production npm run build`.
+
+## SpaceForge generation
+
+Save a single-floor residential brief in the project, open the SpaceForge workspace, and choose
+**Generate**. The local solver produces up to three actual 2D geometry candidates without an AI
+provider request. Review assumptions and hard checks, then apply or discard. Applied designs become
+native editable walls, detected rooms, doors and windows; normal 2D/3D editing, undo/redo, save and
+export remain available. The brief's rectangular plot dimensions are treated as a usable envelope
+without setbacks. Designs are conceptual and are not construction-certified.
 
 ---
 

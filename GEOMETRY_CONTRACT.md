@@ -49,6 +49,18 @@ and preserving openings as wall-relative values. Use integer-scaled coordinates 
 or millimeters) if the solver requires integers. The representation is a design contract, not a
 Phase 0 implementation.
 
+## Candidate layout implementation (Phase 3)
+
+`src/lib/models/layoutCandidate.ts` implements a version-2 integer-centimetre candidate. The bounded
+generator deduplicates shared boundaries by splitting collinear intervals at room corners,
+associates each segment with one exterior or two adjacent room IDs, and stores openings by stable
+candidate wall ID and normalized position. Native conversion remaps candidate IDs, stores room
+metadata against detected wall loops, and verifies the result with `readProject` and `resolveRooms`.
+
+The solver treats a user rectangular plot brief as the usable building envelope, with zero setbacks.
+This is an explicit assumption, not a native plot boundary or survey. It uses a deterministic
+row-grid strategy search, not OR-Tools or a complete floor-plan solver.
+
 ## Future operation contract
 
 Each tool uses a runtime-validated discriminated input, structured result (`ok`, changed IDs,
@@ -61,10 +73,12 @@ instead of bypassing them.
 
 ## Hard and soft constraints
 
-Hard: required room inventory, minimum dimensions, no room overlap, envelope containment, accessible
-occupied rooms, valid door connections and required circulation clearance. Soft: area efficiency,
-preferred adjacency, privacy/zoning, exterior-wall access, daylight potential, low corridor waste
-and style preferences. Constraint failures are explicit and cannot be hidden by a visual score.
+Hard: required room inventory, minimum dimensions, no room overlap, envelope containment, room-loop
+closure, valid opening hosts/clearance and entrance-to-room connectivity. Phase 3 verifies these and
+rejects hard constraints it cannot prove. Step-free accessibility and code egress are not certified
+by this solver. Soft: preferred adjacency diagnostics, privacy/zoning, exterior-wall access, daylight
+potential and corridor efficiency. Constraint failures are explicit and cannot be hidden by a visual
+score.
 Room polygons may be non-rectangular; wall thickness, shared walls, openings and circulation affect
 clear dimensions and should be accounted for before claiming a fit.
 
