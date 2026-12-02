@@ -6,7 +6,8 @@ and history.
 
 Phase 0 is merged through PRs #1 and #2. Phase 1 is committed on `phase/01-ai-workspace`; PR #3 is
 open against `main`. It adds a local-first design brief and SpaceForge workspace while preserving
-native project data. Type check, focused tests, build, and Chromium workspace flow passed locally.
+native project data. The branch includes current `origin/main` in merge commit `1fa6440`, resolving
+the prior PR conflict. Type check, focused tests, build, and Chromium workspace flow passed locally.
 
 Geometry mutations belong in `src/lib/stores/project.ts`; use candidate copies, complete validation,
 and store-owned commits as one undo step. Browser projects live in IndexedDB. Provider credentials

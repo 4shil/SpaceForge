@@ -124,7 +124,8 @@ test('a saved language wins over the browser language, in both directions', asyn
   page = await english.newPage();
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-  await expect(page.getByRole('heading', { name: '間取り図エディター' }).first()).toBeVisible();
+  // The dashboard brand is intentionally locale-independent; verify a translated dashboard action.
+  await expect(page.getByRole('button', { name: '新規プロジェクト', exact: true })).toBeVisible();
   await english.close();
 });
 

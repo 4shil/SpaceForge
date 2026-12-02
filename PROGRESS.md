@@ -98,4 +98,8 @@ Validation on Node 26.13.1 / npm 11.20.0:
   checks for `SKILL.md`; same baseline failures documented above.
 - No live AI provider calls were made; provider credentials/spending approval are not available.
 
-Phase 1 commit `8fa804f` is pushed on `phase/01-ai-workspace`; PR #3 is open against `main`.
+The inherited cross-browser suite had outdated dashboard-title assertions and treated the new static
+SpaceForge mark as a project thumbnail. Updated those expectations to match current behavior. The
+focused language/library/thumbnail Chromium suite passed 36/36. Phase 1 was merged with current
+`origin/main` in branch commit `1fa6440`, resolving PR #3's merge conflicts; full PR CI remains to be
+checked.
