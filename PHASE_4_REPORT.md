@@ -132,9 +132,8 @@ passes. Review the exact-tip PR checks before merge; do not describe the entire 
 - Base: `b6c79b1d9722377bd304da57e1e50b4b8e72c329` (Phase 3 PR #8 merge).
 - Phase branch: `phase/04-optimization`; implementation commit `390ff96c63f58ac60366d083ea66c8985c57e9b8`, report/status commit `36ffc93c054fcb75bbab13117751e38293cdc93b`.
 - PR #9: https://github.com/4shil/SpaceForge/pull/9 (open; base `main`, current head `36ffc93`).
-- GitHub returned no workflow runs or check runs for the exact PR head after the status-documentation
-  commit. The branch is
-  mergeable and `main` has no branch protection configured, but `AGENTS.md` explicitly says not to
+- GitHub returned no workflow runs or check runs for the phase branch during final inspection. The
+  PR is mergeable and `main` has no branch protection configured, but `AGENTS.md` explicitly says not to
   merge or push to `main` because merging deploys the public site. The PR is therefore left open;
   no merge or protection bypass was performed.
 - GitHub PR creation via the connector returned 403 and `gh pr create` returned missing SHA errors
