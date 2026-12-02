@@ -41,7 +41,8 @@ jobs:
   browser:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Playwright's WebKit system dependencies can take >15 minutes on a cold runner.
+    timeout-minutes: ${{ matrix.browser == 'webkit' && 30 || 15 }}
     strategy:
       fail-fast: false
       matrix:
