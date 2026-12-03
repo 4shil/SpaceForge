@@ -106,7 +106,7 @@ Windows 11, Node 26.13.1, npm 11.20.0, fixed fixture/seeds, one run:
 | Phase 5 reviewed (read-only critique) | 8/9 | 78.79/100 | 0 | 0 | 0 |
 | Phase 5 corrected (2-iteration loop) | 8/9 | 78.79/100 | 0 | 8 | 0 |
 
-Mean runtime was 975.74 ms per brief for the whole measured pipeline (generation, review and up to
+Mean runtime was 984.12 ms per brief for the whole measured pipeline (generation, review and up to
 two correction iterations). The loop rejected every proposed correction on this fixture because the
 deterministic critique's typed overrides did not strictly improve the weighted score. This is an
 honest negative result, not evidence that visual correction cannot help. No human aesthetic rating

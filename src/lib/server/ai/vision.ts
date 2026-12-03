@@ -19,16 +19,22 @@ export function detectVisionSupport(provider: ProviderKind, model: string): Visi
   return { support: 'unknown', reason: provider === 'custom' ? 'The custom endpoint does not advertise image support; confirm the model accepts images.' : `Model “${value}” is not in the local capability list; confirm it accepts image input.` };
 }
 
-export interface ValidatedInspectionImage { dataUrl: string; mediaType: 'png' | 'jpeg' | 'webp'; decodedBytes: number }
+export interface ValidatedInspectionImage { dataUrl: string; mediaType: 'png'; decodedBytes: number; width: number; height: number }
 
 /** Bound image type, encoding and decoded size before any provider call. */
 export function validateInspectionImage(value: unknown, maxBytes = 2_500_000): ValidatedInspectionImage {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('A rendered candidate image is required.');
   const dataUrl = (value as Record<string, unknown>).dataUrl;
   if (typeof dataUrl !== 'string') throw new Error('A rendered candidate image is required.');
-  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
-  if (!match) throw new Error('The candidate image must be PNG, JPEG or WebP.');
-  const decodedBytes = Math.floor(match[2].length * 3 / 4);
+  const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new Error('The rendered candidate image must be a PNG.');
+  const bytes = Buffer.from(match[1], 'base64');
+  if (bytes.toString('base64') !== match[1]) throw new Error('The candidate PNG encoding is invalid.');
+  const decodedBytes = bytes.length;
   if (decodedBytes > maxBytes) throw new Error('The candidate image is too large.');
-  return { dataUrl, mediaType: match[1] as 'png' | 'jpeg' | 'webp', decodedBytes };
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (bytes.length < 24 || signature.some((byte, index) => bytes[index] !== byte) || bytes.toString('ascii', 12, 16) !== 'IHDR') throw new Error('The candidate image is not a valid PNG header.');
+  const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
+  if (!width || !height || width > 1400 || height > 1400 || width * height > 4_000_000) throw new Error('The candidate PNG dimensions exceed the image limit.');
+  return { dataUrl, mediaType: 'png', decodedBytes, width, height };
 }

@@ -4,6 +4,7 @@ import { providerFor } from '$lib/server/ai/provider';
 import { validateLayoutCandidate, type LayoutCandidate } from '$lib/models/layoutCandidate';
 import { analyzeLayoutCandidate, DEFAULT_ANALYSIS_WEIGHTS, type AnalysisWeights } from '$lib/models/layoutAnalysis';
 import { validateDesignRequirements, type DesignRequirements } from '$lib/models/designRequirements';
+import { assertCandidateRevision } from '$lib/models/visualCritique';
 import { detectVisionSupport, validateInspectionImage } from '$lib/server/ai/vision';
 import { buildInspectionMessages, extractInspectionCritique } from '$lib/server/ai/visualInspection';
 
@@ -61,6 +62,8 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
     try {
       candidate = body?.candidate as LayoutCandidate;
       validateLayoutCandidate(candidate);
+      if (typeof body?.expectedRevision !== 'string') throw new Error('The inspection request is missing its project revision.');
+      assertCandidateRevision(candidate, body.expectedRevision);
       if (JSON.stringify(candidate).length > MAX_CANDIDATE_CHARS) throw new Error('The candidate is too large to inspect.');
     } catch (cause) { return errorResponse(cause instanceof Error ? cause.message : 'The candidate is invalid.'); }
     let requirements: DesignRequirements | undefined;

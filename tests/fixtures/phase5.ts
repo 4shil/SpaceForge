@@ -1,6 +1,7 @@
 import type { DesignRequirements } from '$lib/models/designRequirements';
 import type { CandidateAnalysis, AnalysisMetricId } from '$lib/models/layoutAnalysis';
 import { generateLayoutCandidates, type GenerationOptions, type LayoutCandidate } from '$lib/models/layoutCandidate';
+import { candidateGeometryEvidence } from '$lib/models/visualCritique';
 
 export function phase5Brief(overrides: Partial<DesignRequirements> = {}): DesignRequirements {
   return {
@@ -39,7 +40,7 @@ export function rawCritique(candidate: LayoutCandidate, issue: Record<string, un
     issues: [{
       id: 'issue-1', category: 'privacy', severity: 'medium', affectedRoomIds: [candidate.rooms[0].id],
       visualEvidence: 'The bedroom appears to open directly onto the public zone.',
-      geometryEvidence: ['Bedroom 1 shares a wall with the living room.'],
+      geometryEvidence: [candidateGeometryEvidence(candidate).find(item => item.startsWith(`Room ${candidate.rooms[0].id}:`))!],
       evidenceKind: 'mixed', suggestedCorrection: { op: 'set-strategy', strategy: 'privacy' },
       confidence: 0.7, uncertainty: 'The image cannot establish door swing or furniture clearance.',
       ...issue,

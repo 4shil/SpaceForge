@@ -17,7 +17,7 @@ export interface CorrectionExecution {
   description: string;
 }
 
-const DIRECT_OPS = new Set<CorrectionOperation['op']>(['reposition-opening', 'set-room-preference']);
+const DIRECT_OPS = new Set<CorrectionOperation['op']>(['reposition-opening']);
 
 export function correctionRequiresRegeneration(operation: CorrectionOperation): boolean {
   return !DIRECT_OPS.has(operation.op);
@@ -30,7 +30,6 @@ export function describeCorrection(operation: CorrectionOperation): string {
     case 'reorder-rooms': return 'Reorder candidate spaces and regenerate.';
     case 'reposition-opening': return `Move opening ${operation.openingId} to ${(operation.position * 100).toFixed(0)}% along its wall.`;
     case 'set-soft-objectives': return `Regenerate with soft objectives ${Object.entries(operation.weights).map(([key, value]) => `${key} ${value}`).join(', ')}.`;
-    case 'set-room-preference': return `Set preferred area for ${operation.roomId} to ${operation.preferredAreaM2} m² for re-scoring.`;
   }
 }
 
@@ -60,11 +59,6 @@ export function applyDirectCorrection(candidateValue: LayoutCandidate, operation
     if (!opening) throw new Error('Opening is no longer present in this candidate.');
     opening.position = operationValue.position;
     changedOpeningIds.push(opening.id);
-  } else if (operationValue.op === 'set-room-preference') {
-    const room = candidate.rooms.find(item => item.id === operationValue.roomId);
-    if (!room) throw new Error('Room is no longer present in this candidate.');
-    room.preferred = { ...room.preferred, areaM2: operationValue.preferredAreaM2 };
-    changedRoomIds.push(room.id);
   }
   validateLayoutCandidate(candidate);
   return { candidate, kind: 'direct', changedRoomIds, changedOpeningIds, description: describeCorrection(operationValue) };

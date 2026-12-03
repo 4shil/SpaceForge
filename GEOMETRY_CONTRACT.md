@@ -122,3 +122,14 @@ connectivity. A door is a room-to-room connection only when its host wall is sha
 lies on the common boundary. Exterior access comes from doors on detected exterior walls. If wall
 classification falls back because no enclosed room exists, exterior door and entrance reachability
 remain unclassified. This graph is not a code, egress or clearance validation result.
+
+## Phase 5 visual critique and correction
+
+Visual critique input is a bounded PNG rasterized from the same versioned `LayoutCandidate`; it does
+not read or mutate the live editor. Critique room references must resolve to candidate room IDs.
+Measured claims must copy canonical room, wall, opening or envelope evidence generated from that
+candidate. Free-text visual claims cannot introduce measurements. The correction allowlist can edit a
+validated opening position or regenerate with bounded strategy, entrance, order and soft-objective
+overrides. It cannot edit user preferences to increase a score. Every result must pass
+`validateLayoutCandidate` and is retained only when the Phase 4 score improves without an unacceptable
+high-priority metric regression. Live editor acceptance remains revision-checked and transactional.

@@ -22,8 +22,7 @@ export type CorrectionOperation =
   | { op: 'move-entrance'; side: CardinalSide }
   | { op: 'reorder-rooms'; order: string[] }
   | { op: 'reposition-opening'; openingId: string; position: number }
-  | { op: 'set-soft-objectives'; weights: Partial<SoftObjectiveWeights> }
-  | { op: 'set-room-preference'; roomId: string; preferredAreaM2: number };
+  | { op: 'set-soft-objectives'; weights: Partial<SoftObjectiveWeights> };
 
 export interface CritiqueIssue {
   id: string;
@@ -57,6 +56,7 @@ const STRATEGIES: LayoutStrategy[] = ['balanced', 'compact', 'privacy'];
 const SOFT_KEYS: (keyof SoftObjectiveWeights)[] = ['preferredArea', 'adjacency', 'privacy', 'circulation'];
 /** Claims this phase cannot establish; the model must not make them. */
 const FORBIDDEN_CLAIMS = /\b(structurally safe|structurally sound|code[- ]compliant|meets (the )?(building )?code|certified (plan|design)|daylight (performance|factor|simulation)|egress[- ]compliant|guaranteed)\b/i;
+const MEASUREMENT = /\b\d+(?:[.,]\d+)?\s*(?:mm|cm|m²|m2|sqm|m(?![A-Za-z])|square\s+met(?:er|re)s?|met(?:er|re)s?|feet|foot|ft|inches|inch)\b/i;
 
 function fail(message: string): never { throw new CritiqueValidationError(message); }
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -70,6 +70,29 @@ function textList(value: unknown, field: string, max: number): string[] {
 }
 function noForbiddenClaim(text: string, field: string) {
   if (FORBIDDEN_CLAIMS.test(text)) fail(`${field} makes a claim this phase cannot establish (structural safety, code compliance, certified daylight or egress).`);
+}
+
+function noUnverifiedMeasurement(text: string, field: string) {
+  if (MEASUREMENT.test(text)) fail(`${field} includes a measurement outside the verified geometry evidence.`);
+}
+
+/** Canonical measurement evidence available for this exact candidate. */
+export function candidateGeometryEvidence(candidate: LayoutCandidate): string[] {
+  const evidence = [
+    `Configured envelope: ${candidate.plotConstraints.widthCm} cm × ${candidate.plotConstraints.depthCm} cm.`,
+    ...candidate.rooms.map(room => `Room ${room.id}: clear dimensions ${room.clear.width} cm × ${room.clear.depth} cm; clear area ${room.clear.areaM2} m².`),
+    ...candidate.walls.map(wall => {
+      const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+      return `Wall ${wall.id}: length ${length.toFixed(1)} cm; thickness ${wall.thicknessCm} cm; room IDs ${wall.roomIds.join(', ')}.`;
+    }),
+    ...candidate.openings.map(opening => `Opening ${opening.id}: ${opening.kind}, width ${opening.widthCm} cm, host wall ${opening.wallId}, position ${opening.position}.`),
+  ];
+  return [...new Set(evidence)];
+}
+
+/** Compare a proposal to the live editor revision before inspecting or applying it. */
+export function assertCandidateRevision(candidate: Pick<LayoutCandidate, 'baseRevision'>, activeRevision: string): void {
+  if (candidate.baseRevision !== activeRevision) fail('This candidate is stale because the project changed. Regenerate it before visual review.');
 }
 
 /** Validate one correction against the candidate it would modify. */
@@ -105,11 +128,6 @@ export function validateCorrectionOperation(value: unknown, candidate: LayoutCan
       if (!Object.values(weights).some(item => item > 0)) fail('At least one soft objective weight must be positive.');
       return { op: 'set-soft-objectives', weights };
     }
-    case 'set-room-preference': {
-      if (typeof value.roomId !== 'string' || !roomIds.has(value.roomId)) fail('Room preference references an unknown room.');
-      if (typeof value.preferredAreaM2 !== 'number' || !Number.isFinite(value.preferredAreaM2) || value.preferredAreaM2 < 1 || value.preferredAreaM2 > 500) fail('Preferred room area must be between 1 and 500 m².');
-      return { op: 'set-room-preference', roomId: value.roomId, preferredAreaM2: value.preferredAreaM2 };
-    }
     default: fail('Correction operation is not allowed.');
   }
 }
@@ -122,8 +140,10 @@ export function validateVisualCritique(value: unknown, candidate: LayoutCandidat
   if (value.source !== 'multimodal-ai' && value.source !== 'deterministic') fail('Critique source is unsupported.');
   const summary = boundedText(value.summary, 'Critique summary');
   noForbiddenClaim(summary, 'Critique summary');
+  if (value.source === 'multimodal-ai') noUnverifiedMeasurement(summary, 'Critique summary');
   const limitations = textList(value.limitations ?? [], 'Critique limitations', MAX_EVIDENCE);
   limitations.forEach(item => noForbiddenClaim(item, 'Critique limitation'));
+  if (value.source === 'multimodal-ai') limitations.forEach(item => noUnverifiedMeasurement(item, 'Critique limitation'));
   if (!Array.isArray(value.issues) || value.issues.length > MAX_ISSUES) fail(`Critique must contain at most ${MAX_ISSUES} issues.`);
   const roomIds = new Set(candidate.rooms.map(room => room.id));
   const seen = new Set<string>();
@@ -140,11 +160,14 @@ export function validateVisualCritique(value: unknown, candidate: LayoutCandidat
     if (!['visual-inference', 'measured-geometry', 'mixed'].includes(raw.evidenceKind as EvidenceKind)) fail(`Critique issue "${id}" has an unsupported evidence kind.`);
     const visualEvidence = boundedText(raw.visualEvidence, `Critique issue "${id}" visual evidence`);
     noForbiddenClaim(visualEvidence, `Critique issue "${id}" visual evidence`);
+    if (value.source === 'multimodal-ai') noUnverifiedMeasurement(visualEvidence, `Critique issue "${id}" visual evidence`);
     const geometryEvidence = textList(raw.geometryEvidence ?? [], `Critique issue "${id}" geometry evidence`, MAX_EVIDENCE);
     geometryEvidence.forEach(item => noForbiddenClaim(item, `Critique issue "${id}" geometry evidence`));
     if ((raw.evidenceKind === 'measured-geometry' || raw.evidenceKind === 'mixed') && !geometryEvidence.length) fail(`Critique issue "${id}" claims measured geometry without geometry evidence.`);
+    if (value.source === 'multimodal-ai' && geometryEvidence.some(item => !candidateGeometryEvidence(candidate).includes(item))) fail(`Critique issue "${id}" cites geometry evidence that does not exactly match this candidate.`);
     const uncertainty = boundedText(raw.uncertainty, `Critique issue "${id}" uncertainty`);
     noForbiddenClaim(uncertainty, `Critique issue "${id}" uncertainty`);
+    if (value.source === 'multimodal-ai') noUnverifiedMeasurement(uncertainty, `Critique issue "${id}" uncertainty`);
     if (typeof raw.confidence !== 'number' || !Number.isFinite(raw.confidence) || raw.confidence < 0 || raw.confidence > 1) fail(`Critique issue "${id}" confidence must be between 0 and 1.`);
     const suggestedCorrection = raw.suggestedCorrection === null || raw.suggestedCorrection === undefined ? null : validateCorrectionOperation(raw.suggestedCorrection, candidate);
     return { id, category: raw.category as CritiqueCategory, severity: raw.severity as CritiqueSeverity, affectedRoomIds: [...affectedRoomIds], visualEvidence, geometryEvidence, evidenceKind: raw.evidenceKind as EvidenceKind, suggestedCorrection, confidence: raw.confidence, uncertainty };
@@ -170,7 +193,6 @@ export function correctionKey(operation: CorrectionOperation): string {
     case 'reorder-rooms': return `order:${operation.order.join(',')}`;
     case 'reposition-opening': return `opening:${operation.openingId}:${operation.position.toFixed(3)}`;
     case 'set-soft-objectives': return `soft:${Object.entries(operation.weights).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}=${value.toFixed(2)}`).join(',')}`;
-    case 'set-room-preference': return `pref:${operation.roomId}:${operation.preferredAreaM2.toFixed(2)}`;
   }
 }
 

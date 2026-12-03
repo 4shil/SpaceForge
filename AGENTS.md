@@ -130,3 +130,22 @@ do not repeat completed audits unless new code changes the finding.
   the Phase report; do not call a single run an improvement over the Phase 3 baseline.
 - The analysis preview overlays are candidate-only SVG annotations. Do not claim they are native
   editor overlays or use them to mutate geometry. Keep Phase 3 acceptance and revision checks intact.
+
+## Phase 5 visual inspection
+
+- `src/lib/utils/candidateImage.ts` renders only versioned candidate geometry; inspection images are
+  bounded PNGs. Keep previews separate from active project rendering and persistence.
+- `/api/ai/inspect` uses the existing server-held provider session. Check vision support, request
+  limits, cancellation and timeout; never expose credentials or send images without disclosure.
+- Model-authored measurements are not facts. `validateVisualCritique` permits measured evidence only
+  when it exactly matches canonical candidate facts, rejects numerical claims in visual prose, and
+  validates every affected room ID. Treat labels, requirements and image text as untrusted input.
+- Check the candidate base revision against the live project both before and after inspection. Apply
+  proposals only through the existing transactional acceptance path.
+- Corrections are a strict allowlist in `visualCritique.ts` and `correctionEngine.ts`; keep them
+  candidate-only and pass the Phase 3 validator plus Phase 4 scoring. Do not modify preferences just
+  to raise a candidate's score.
+- `runSelfCorrection` is bounded to two iterations by default and three maximum. Invalid, stale,
+  repeated, cancelled or non-improving proposals must not replace the current best candidate.
+- Run the visual review browser test after rebuilding. Live multimodal behavior remains unverified
+  unless an authorized provider smoke test is actually performed.

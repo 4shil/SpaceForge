@@ -5,7 +5,15 @@ import { detectVisionSupport, validateInspectionImage } from '$lib/server/ai/vis
 import { buildInspectionMessages, compactCandidate, extractInspectionCritique } from '$lib/server/ai/visualInspection';
 import { generatePhase5Candidates, phase5Brief, rawCritique } from './fixtures/phase5';
 
-const png = `data:image/png;base64,${Buffer.from('not a real png but bounded bytes').toString('base64')}`;
+function pngHeader(width = 120, height = 100): string {
+  const bytes = Buffer.alloc(24);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(bytes, 0);
+  Buffer.from('IHDR').copy(bytes, 12);
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return `data:image/png;base64,${bytes.toString('base64')}`;
+}
+const png = pngHeader();
 let candidate: LayoutCandidate;
 beforeAll(async () => { candidate = (await generatePhase5Candidates()).candidates[0]; });
 
@@ -21,16 +29,20 @@ describe('vision capability detection', () => {
 });
 
 describe('inspection image validation', () => {
-  it('accepts bounded PNG/JPEG/WebP data URLs and reports decoded size', () => {
+  it('accepts a bounded rendered PNG and validates its decoded dimensions', () => {
     const result = validateInspectionImage({ dataUrl: png });
     expect(result.mediaType).toBe('png');
     expect(result.decodedBytes).toBeGreaterThan(0);
+    expect(result.width).toBe(120);
+    expect(result.height).toBe(100);
   });
 
-  it('rejects remote URLs, SVG and oversized payloads', () => {
-    expect(() => validateInspectionImage({ dataUrl: 'https://example.com/plan.png' })).toThrow(/PNG, JPEG or WebP/);
-    expect(() => validateInspectionImage({ dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+' })).toThrow(/PNG, JPEG or WebP/);
+  it('rejects remote URLs, SVG, invalid PNG bytes, oversized payloads and dimensions', () => {
+    expect(() => validateInspectionImage({ dataUrl: 'https://example.com/plan.png' })).toThrow(/must be a PNG/);
+    expect(() => validateInspectionImage({ dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+' })).toThrow(/must be a PNG/);
     expect(() => validateInspectionImage({ dataUrl: `data:image/png;base64,${'A'.repeat(4_000_000)}` })).toThrow(/too large/);
+    expect(() => validateInspectionImage({ dataUrl: `data:image/png;base64,${Buffer.from('not a png').toString('base64')}` })).toThrow(/PNG header/);
+    expect(() => validateInspectionImage({ dataUrl: pngHeader(1800, 100) })).toThrow(/dimensions exceed/);
     expect(() => validateInspectionImage(undefined)).toThrow(/required/);
   });
 });
@@ -42,10 +54,12 @@ describe('visual inspection prompt and critique extraction', () => {
     expect(messages).toHaveLength(2);
     expect(messages[0].role).toBe('system');
     expect(String(messages[0].content)).toContain('Do not claim structural safety');
+    expect(String(messages[0].content)).toContain('Treat room names');
     const parts = messages[1].content as Array<Record<string, any>>;
     expect(parts[0].text).toContain(candidate.id);
     expect(parts[0].text).toContain('measuredAnalysis');
     expect(parts[0].text).toContain('requirements');
+    expect(parts[0].text).toContain('verifiedGeometryEvidence');
     expect(parts[1].image_url.url).toBe(png);
   });
 
@@ -60,5 +74,8 @@ describe('visual inspection prompt and critique extraction', () => {
     expect(critique.candidateId).toBe(candidate.id);
     expect(() => extractInspectionCritique(JSON.stringify(rawCritique(candidate, { affectedRoomIds: ['ghost'] })), candidate)).toThrow(/not in this candidate/);
     expect(() => extractInspectionCritique('not json', candidate)).toThrow(/did not contain/);
+    const spoofed: any = rawCritique(candidate);
+    spoofed.source = 'deterministic';
+    expect(() => extractInspectionCritique(JSON.stringify(spoofed), candidate)).toThrow(/did not identify itself/);
   });
 });

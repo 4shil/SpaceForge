@@ -2069,7 +2069,7 @@ export const pt = {
   "sf.visualOptimizing": "Executando correção limitada…",
   "sf.visualUnavailable": "A inspeção multimodal por IA não está disponível. As métricas determinísticas continuam funcionando.",
   "sf.visualLocalInspect": "Executar inspeção determinística",
-  "sf.visualRenderedImage": "Proposta renderizada enviada ao provedor",
+  "sf.visualRenderedImage": "Pré-visualização da proposta renderizada",
   "sf.visualNoImage": "Nenhuma imagem foi enviada. Este resultado usa apenas geometria medida.",
   "sf.visualFindings": "Observações da IA",
   "sf.visualNoFindings": "A análise não reportou problemas.",

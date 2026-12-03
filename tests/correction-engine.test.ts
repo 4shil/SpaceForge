@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { GenerationOverrides, LayoutCandidate } from '$lib/models/layoutCandidate';
 import { validateLayoutCandidate } from '$lib/models/layoutCandidate';
 import { applyDirectCorrection, boundedCorrections, correctionRequiresRegeneration, executeCorrection, toGenerationOverrides } from '$lib/models/correctionEngine';
+import { validateCorrectionOperation } from '$lib/models/visualCritique';
 import { generatePhase5Candidates } from './fixtures/phase5';
 
 let candidate: LayoutCandidate;
@@ -31,11 +32,8 @@ describe('safe correction engine', () => {
     expect(() => applyDirectCorrection(candidate, { op: 'reposition-opening', openingId: opening.id, position: unsafe })).toThrow();
   });
 
-  it('treats room preference changes as metadata-only direct corrections', () => {
-    const room = candidate.rooms.find(item => item.role !== 'circulation')!;
-    const execution = applyDirectCorrection(candidate, { op: 'set-room-preference', roomId: room.id, preferredAreaM2: 9.5 });
-    expect(execution.candidate.rooms.find(item => item.id === room.id)?.preferred.areaM2).toBe(9.5);
-    expect(execution.changedRoomIds).toEqual([room.id]);
+  it('rejects criterion-only preference changes that could inflate the candidate score without changing geometry', () => {
+    expect(() => validateCorrectionOperation({ op: 'set-room-preference', roomId: candidate.rooms[0].id, preferredAreaM2: 9.5 }, candidate)).toThrow(/not allowed/);
   });
 
   it('maps regeneration operations to bounded solver overrides', () => {
@@ -45,7 +43,6 @@ describe('safe correction engine', () => {
     expect(toGenerationOverrides({ op: 'reorder-rooms', order: candidate.rooms.map(room => room.id) })).toEqual({ roomOrder: candidate.rooms.map(room => room.id) });
     expect(toGenerationOverrides({ op: 'reposition-opening', openingId: candidate.openings[0].id, position: 0.5 })).toBeNull();
     expect(correctionRequiresRegeneration({ op: 'set-strategy', strategy: 'compact' })).toBe(true);
-    expect(correctionRequiresRegeneration({ op: 'set-room-preference', roomId: candidate.rooms[0].id, preferredAreaM2: 8 })).toBe(false);
   });
 
   it('executes a regeneration through the injected solver and verifies identity, revision and required rooms', async () => {

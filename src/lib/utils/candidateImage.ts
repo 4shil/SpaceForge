@@ -52,6 +52,31 @@ export function candidatePreviewSvg(candidate: LayoutCandidate, options: Candida
     if (options.showDimensions !== false) lines.push(`<text x="${cx}" y="${cy + labelSize * 1.15}" text-anchor="middle" font-family="sans-serif" font-size="${smallSize * 0.9}" fill="#6b7280">${escapeXml(`cell ${metres(roomWidth)} × ${metres(roomDepth)}`)}</text>`);
   }
 
+  const centerOf = (roomId: string) => {
+    const room = candidate.rooms.find(item => item.id === roomId);
+    return room ? { x: room.rect.x + room.rect.width / 2, y: room.rect.y + room.rect.depth / 2 } : null;
+  };
+  const openingCenter = (openingId: string) => {
+    const opening = candidate.openings.find(item => item.id === openingId);
+    const wall = opening && candidate.walls.find(item => item.id === opening.wallId);
+    if (!opening || !wall) return null;
+    return { x: wall.start.x + (wall.end.x - wall.start.x) * opening.position, y: wall.start.y + (wall.end.y - wall.start.y) * opening.position };
+  };
+  for (const link of candidate.circulation) {
+    const from = centerOf(link.fromRoomId), to = centerOf(link.toRoomId), door = openingCenter(link.viaOpeningId);
+    if (from && to && door) lines.push(`<polyline data-spaceforge-path="circulation" points="${from.x},${from.y} ${door.x},${door.y} ${to.x},${to.y}" fill="none" stroke="#6254a4" stroke-width="12" stroke-dasharray="36 24" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>`);
+  }
+  const entryDoor = candidate.openings.find(opening => opening.kind === 'door' && opening.exterior && opening.side === candidate.entranceSide && opening.connectsRoomIds.includes(candidate.entranceRoomId));
+  const entryDoorCenter = entryDoor && openingCenter(entryDoor.id);
+  const entryRoomCenter = centerOf(candidate.entranceRoomId);
+  if (entryDoorCenter && entryRoomCenter) {
+    const outside = candidate.entranceSide === 'west' ? { x: -60, y: entryDoorCenter.y }
+      : candidate.entranceSide === 'east' ? { x: width + 60, y: entryDoorCenter.y }
+        : candidate.entranceSide === 'north' ? { x: entryDoorCenter.x, y: -60 }
+          : { x: entryDoorCenter.x, y: depth + 60 };
+    lines.push(`<polyline data-spaceforge-path="entry" points="${outside.x},${outside.y} ${entryDoorCenter.x},${entryDoorCenter.y} ${entryRoomCenter.x},${entryRoomCenter.y}" fill="none" stroke="#a43d36" stroke-width="12" stroke-dasharray="36 24" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>`);
+  }
+
   for (const wall of candidate.walls) {
     lines.push(`<line x1="${wall.start.x}" y1="${wall.start.y}" x2="${wall.end.x}" y2="${wall.end.y}" stroke="#111827" stroke-width="${wallWidth}" stroke-linecap="square"/>`);
     if (wall.exterior) lines.push(`<line x1="${wall.start.x}" y1="${wall.start.y}" x2="${wall.end.x}" y2="${wall.end.y}" stroke="#374151" stroke-width="${wallWidth * 0.45}" stroke-linecap="square"/>`);
@@ -86,7 +111,7 @@ export function candidatePreviewSvg(candidate: LayoutCandidate, options: Candida
   lines.push(`<text x="${mx + ax * 1.35}" y="${my + ay * 1.35}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="${smallSize}" font-weight="700" fill="#b91c1c">ENTRY</text>`);
 
   lines.push('</g>');
-  lines.push(`<text x="${margin}" y="${viewHeight - margin * 0.35}" font-family="sans-serif" font-size="${smallSize * 0.95}" fill="#6b7280">${escapeXml('Geometry fact: dimensions and areas are computed from the validated candidate. Visual observations are inferences, not measurements.')}</text>`);
+  lines.push(`<text x="${margin}" y="${viewHeight - margin * 0.35}" font-family="sans-serif" font-size="${smallSize * 0.95}" fill="#6b7280">${escapeXml('Dashed paths show generated door connectivity. Geometry facts are computed from the validated candidate; visual observations are inferences.')}</text>`);
   lines.push('</svg>');
   return lines.join('\n');
 }

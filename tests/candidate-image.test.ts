@@ -16,6 +16,8 @@ describe('candidate rendering', () => {
     expect(svg).toContain('<line');
     expect(svg).toContain('stroke="#5365aa"'); // door
     expect(svg).toContain('stroke="#1889a8"'); // window
+    expect(svg).toContain('data-spaceforge-path="entry"');
+    expect(svg).toContain('data-spaceforge-path="circulation"');
     expect(svg).toContain('not a construction drawing');
   });
 

@@ -35,14 +35,16 @@ test('visual review falls back to labelled deterministic inspection without a pr
   await expect(page.getByRole('button', { name: 'Optimize with AI', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Inspect design', exact: true }).click();
   await expect(page.getByText(/Multimodal AI inspection is unavailable/)).toBeVisible({ timeout: 10_000 });
+  const preview = page.getByRole('img', { name: 'Rendered candidate preview' });
+  await expect(preview).toBeVisible();
+  await preview.scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.screenshot({ path: 'docs/screenshots/phase5-visual-review-1366x768.png' });
 
   await page.getByRole('button', { name: 'Run deterministic inspection', exact: true }).click();
   await expect(page.getByText('Deterministic inspection (no AI)')).toBeVisible();
   await expect(page.getByText('Multimodal AI critique')).toHaveCount(0);
   await expect(page.getByText('No image was sent. This result uses measured geometry only.')).toBeVisible();
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.screenshot({ path: 'docs/screenshots/phase5-visual-review-1366x768.png' });
-
   await page.getByRole('button', { name: 'Discard review', exact: true }).click();
   await expect(page.getByText('Deterministic inspection (no AI)')).toHaveCount(0);
 });

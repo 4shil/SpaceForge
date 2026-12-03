@@ -2069,7 +2069,7 @@ export const en = {
   "sf.visualOptimizing": "Running bounded correction…",
   "sf.visualUnavailable": "Multimodal AI inspection is unavailable. Deterministic metrics still work.",
   "sf.visualLocalInspect": "Run deterministic inspection",
-  "sf.visualRenderedImage": "Rendered candidate sent to the provider",
+  "sf.visualRenderedImage": "Rendered candidate preview",
   "sf.visualNoImage": "No image was sent. This result uses measured geometry only.",
   "sf.visualFindings": "AI findings",
   "sf.visualNoFindings": "The critique reported no issues.",

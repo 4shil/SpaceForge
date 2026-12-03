@@ -125,13 +125,14 @@ orchestration.
   issue categories, severity, confidence, uncertainty, suggested correction).
   `validateVisualCritique` rejects malformed output, unknown rooms, out-of-range values and unsafe
   claims.
-- `src/lib/server/ai/vision.ts` detects vision support from provider capability metadata and encodes
-  bounded image data. `src/lib/server/ai/visualInspection.ts` builds the inspection prompt from the
-  candidate, analysis metrics and requirements. `src/routes/api/ai/inspect/+server.ts` validates the
-  payload, checks budget, calls the configured provider and returns a validated critique plus usage.
+- `src/lib/server/ai/vision.ts` detects vision support from provider capability metadata and validates
+  bounded PNG data, decoded size and dimensions. `src/lib/server/ai/visualInspection.ts` builds the
+  inspection prompt from the candidate, canonical geometry evidence, analysis metrics and
+  requirements. `src/routes/api/ai/inspect/+server.ts` validates the payload and expected revision,
+  checks budget, calls the configured provider and returns a validated critique plus usage.
 - `src/lib/models/correctionEngine.ts` maps validated operations to solver overrides for strategy,
-  per-role minimum sizes, privacy priority and soft objectives; arbitrary JSON, JavaScript and
-  geometry edits are rejected.
+  entrance, room order and soft objectives; a supported opening edit is validated directly. It
+  rejects arbitrary JSON, JavaScript, preference-only score changes and unrestricted project edits.
 - `src/lib/models/selfCorrection.ts` runs the bounded loop: inspect → validate → regenerate → hard
   validate → score → accept only if strictly better. Two iterations by default, three maximum.
   Cancellation and budgets are checked between iterations.

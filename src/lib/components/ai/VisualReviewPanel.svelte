@@ -4,7 +4,7 @@
   import type { AnalysisWeights } from '$lib/models/layoutAnalysis';
   import { analyzeLayoutCandidate } from '$lib/models/layoutAnalysis';
   import { generateLayoutCandidates, layoutProjectRevision, type LayoutCandidate } from '$lib/models/layoutCandidate';
-  import { deterministicLocalCritique, type VisualCritique } from '$lib/models/visualCritique';
+  import { assertCandidateRevision, deterministicLocalCritique, type VisualCritique } from '$lib/models/visualCritique';
   import { describeCorrection } from '$lib/models/correctionEngine';
   import { runSelfCorrection, type CorrectionIteration } from '$lib/models/selfCorrection';
   import { candidatePreviewSvg, svgToPngDataUrl } from '$lib/utils/candidateImage';
@@ -68,14 +68,18 @@
   }
 
   async function requestInspection(item: LayoutCandidate, signal: AbortSignal): Promise<{ critique: VisualCritique; usage: { inputTokens: number; outputTokens: number; source: string }; image: string }> {
+    const activeRevision = layoutProjectRevision($state.snapshot(project), $state.snapshot(floor));
+    assertCandidateRevision(item, activeRevision);
     const svg = candidatePreviewSvg(item, { highlightRoomIds: [] });
     const dataUrl = await svgToPngDataUrl(svg);
+    image = dataUrl;
     const response = await fetch('/api/ai/inspect', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       signal,
       body: JSON.stringify({
         candidate: structuredClone(item),
+        expectedRevision: activeRevision,
         image: { dataUrl },
         requirements: project.designRequirements ? $state.snapshot(project.designRequirements) : undefined,
         weights: $state.snapshot(weights),
@@ -84,6 +88,7 @@
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(typeof payload?.detail === 'string' ? `${payload.error ?? 'Inspection failed.'} ${payload.detail}` : payload?.error ?? 'Inspection failed.');
+    assertCandidateRevision(item, layoutProjectRevision($state.snapshot(project), $state.snapshot(floor)));
     return { critique: payload.critique as VisualCritique, usage: payload.usage, image: dataUrl };
   }
 
@@ -94,7 +99,7 @@
     applied = false;
     try {
       status = 'capturing';
-      const result = await requestInspection(structuredClone(candidate), controller.signal);
+      const result = await requestInspection($state.snapshot(candidate), controller.signal);
       critique = result.critique;
       image = result.image;
       usage = result.usage;
@@ -130,7 +135,7 @@
     usage = { inputTokens: 0, outputTokens: 0, source: 'provider-reported' };
     try {
       status = 'optimizing';
-      const result = await runSelfCorrection(structuredClone(candidate), {
+      const result = await runSelfCorrection($state.snapshot(candidate), {
         inspect: async (item, signal) => {
           const result = await requestInspection(item, signal ?? controller!.signal);
           image = result.image;
@@ -182,7 +187,7 @@
     const target = corrected ?? candidate;
     if (!target) return;
     try {
-      await onapply(structuredClone(target));
+      await onapply($state.snapshot(target));
       applied = true;
       message = $t('sf.visualApplied');
       status = 'idle';

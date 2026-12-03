@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { LayoutCandidate } from '$lib/models/layoutCandidate';
 import { analyzeLayoutCandidate } from '$lib/models/layoutAnalysis';
 import {
-  critiqueOperations, deterministicLocalCritique, parseVisualCritique, validateCorrectionOperation,
+  assertCandidateRevision, critiqueOperations, deterministicLocalCritique, parseVisualCritique, validateCorrectionOperation,
   validateVisualCritique, CritiqueValidationError,
 } from '$lib/models/visualCritique';
 import { generatePhase5Candidates, rawCritique } from './fixtures/phase5';
@@ -43,6 +43,16 @@ describe('structured visual critique validation', () => {
   it('rejects claims about structural safety, code compliance or daylight performance', () => {
     expect(() => validateVisualCritique(rawCritique(candidate, {}, 'The layout is structurally safe and code compliant.'), candidate)).toThrow(CritiqueValidationError);
     expect(() => validateVisualCritique(rawCritique(candidate, { visualEvidence: 'This proves daylight performance.' }), candidate)).toThrow(/cannot establish/);
+  });
+
+  it('rejects unverified measurements and geometry evidence that differs from the candidate', () => {
+    expect(() => validateVisualCritique(rawCritique(candidate, { visualEvidence: 'The room is 999 m wide.' }), candidate)).toThrow(/measurement outside the verified geometry evidence/);
+    expect(() => validateVisualCritique(rawCritique(candidate, { geometryEvidence: ['Bedroom 1 shares a wall with the living room.'] }), candidate)).toThrow(/does not exactly match/);
+  });
+
+  it('requires the candidate revision to match the live project revision', () => {
+    expect(() => assertCandidateRevision(candidate, candidate.baseRevision)).not.toThrow();
+    expect(() => assertCandidateRevision(candidate, 'newer-project-revision')).toThrow(/candidate is stale/);
   });
 
   it('rejects corrections that are not a complete room permutation or reference unknown openings', () => {
