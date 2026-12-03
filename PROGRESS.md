@@ -250,5 +250,7 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   inspection; the actual preview is visible before the provider responds; visual prose cannot contain
   unsupported dimensions, while geometry evidence must exactly match canonical candidate facts.
 - [x] Final commit, PR, merge and deployment status: see `PHASE_5_REPORT.md`.
+- [x] PR #10 merged to `main` as `bfe0395`; PR and post-merge checks each passed 28/28. The public
+  host still returns HTTP 200 with the legacy `open3dFloorplan` title; Firebase rollout is unverified.
 - [ ] Live provider vision validation: not run. No provider credentials or spending authorization
   were available in this environment.

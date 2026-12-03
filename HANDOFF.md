@@ -8,6 +8,10 @@ Phase 0 through Phase 4 are merged to `main`. Phase 4 PR #9 merge is
 `ae15adea5401612b8f446dddfe634bae8d5e7655`. The historical `phase/02-ai-context` branch contains
 obsolete divergent work; do not merge it wholesale.
 
+Phase 5 PR #10 is merged with commit `bfe0395e183aff5037d77ba9b6467427e1c28c3d`. Its required PR
+checks and post-merge main checks passed 28/28. The public host still returned the legacy
+`open3dFloorplan` title afterward; Firebase rollout is unverified. See `PHASE_5_REPORT.md`.
+
 Geometry mutations belong in `src/lib/stores/project.ts`, using candidate copies, complete
 validation and a store-owned one-step transaction. Candidate generation and native conversion are in
 `src/lib/models/layoutCandidate.ts`; acceptance uses `src/lib/utils/layoutTransactions.ts`. The
@@ -19,7 +23,7 @@ Phase 4 analysis and optimization are in `src/lib/models/layoutAnalysis.ts` and
 twice the search time; this is not a statistically reliable or human-rated quality result. Candidate
 overlays do not mutate the live editor.
 
-Phase 5 is on `phase/05-visual-intelligence`. It renders candidate-only SVG/PNG previews, including
+Phase 5 code is on `phase/05-visual-intelligence` and merged. It renders candidate-only SVG/PNG previews, including
 entry and door-connected circulation paths, sends them through the server-held provider session,
 validates critique references and evidence against the candidate, and runs bounded corrections
 through the existing solver and hard validator. Preference-only score changes are disallowed. Live
