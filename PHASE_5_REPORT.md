@@ -1,15 +1,18 @@
 # Phase 5 report — Visual AI and self-correction
 
-Status: implementation and local validation are complete. PR #10 is open for required CI review.
+Status: implementation and local validation are complete. PR #10 was merged to `main`.
 
 - Repository: `C:\Users\ashil\AI-Projects\SpaceForge`
 - Branch: `phase/05-visual-intelligence`
 - Implementation commit: `626957b` (`feat(phase5): add bounded visual inspection and self-correction`)
 - Initial report commit: `e733590` (`docs(phase5): record implementation, validation and benchmark evidence`)
 - Safety and integration follow-up: `b3d141d` (`fix(phase5): harden visual critique and stale checks`)
+- PR/report follow-up: `57012b0` (`docs(phase5): link review and deployment status`)
 - Target base named in the Phase 5 brief: `ae15adea5401612b8f446dddfe634bae8d5e7655`
 - PR: https://github.com/4shil/SpaceForge/pull/10 (base `main`, branch `phase/05-visual-intelligence`).
-  GitHub is the live source for review, CI and merge status.
+- Merge commit: `bfe0395e183aff5037d77ba9b6467427e1c28c3d`.
+- Required PR checks passed 28/28 on head `57012b0`; post-merge `main` checks passed 28/28 on
+  merge commit `bfe0395`.
 
 ## Summary
 
@@ -132,11 +135,12 @@ transaction boundaries, and the final browser run passed.
 ## Publication and deployment
 
 The repository is configured for Firebase project `openplan3d`, with public host
-`https://app.openplan3d.com`; a `main` merge may trigger Firebase App Hosting. The host returned HTTP
-200 during Phase 4 verification but still served the pre-SpaceForge OpenPlan3D page. No Firebase CLI
-or cloud credentials were available to inspect the backend's linked repository/branch or rollout
-revision. Recheck the public response after this PR merges and do not call deployment verified unless
-the deployed page reflects the merged source.
+`https://app.openplan3d.com`; a `main` merge may trigger Firebase App Hosting. After PR #10 and the
+post-merge CI completed, the public host returned HTTP 200 with title `open3dFloorplan` and no
+SpaceForge marker. It still serves the pre-SpaceForge OpenPlan3D page, so the Phase 5 rollout is not
+verified. No Firebase CLI or cloud credentials were available to inspect the backend's linked
+repository/branch or rollout revision. Do not claim a successful deployment unless a later live
+response reflects the merged source.
 
 ## Phase 6 readiness
 
