@@ -213,3 +213,42 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   CI now uses the matching Playwright container with browsers and dependencies preinstalled. The
   first container run exposed Firefox's root HOME ownership check; the Firefox CI command now sets
   HOME to `/root`. The latest exact-head workflow must pass before any merge.
+
+## Phase 5 — Visual AI and self-correction
+
+- [x] Working on `phase/05-visual-intelligence`, based on Phase 4 merge `ae15ade`; review/publication status is recorded in `PHASE_5_REPORT.md`.
+- [x] Candidate-only 2D capture in `src/lib/utils/candidateImage.ts`: labelled room names, dimensions,
+  walls, openings, entry and door-connected circulation paths rendered from actual `LayoutCandidate`
+  geometry. No isolated 3D candidate scene was added (see limitations).
+- [x] Validated critique contract in `src/lib/models/visualCritique.ts`: candidate ID, affected room
+  IDs, category, severity, visual and geometry evidence, typed suggested correction, confidence,
+  uncertainty and limitations. Malformed output, unknown rooms, unsupported measurements, noncanonical
+  geometry evidence, out-of-range values and unsafe compliance/safety claims are rejected.
+- [x] Vision capability detection and bounded PNG signature, dimensions and payload validation in `src/lib/server/ai/vision.ts`;
+  server-side inspection prompt and JSON parsing in `src/lib/server/ai/visualInspection.ts`;
+  credential-protected `POST /api/ai/inspect` with size, token, budget and expected-revision checks.
+- [x] Typed correction engine in `src/lib/models/correctionEngine.ts` (strategy, entrance, room order,
+  soft objectives and validated opening position) with required-room preservation and no free-form
+  geometry. Preference-only changes are disallowed so a score cannot increase without design change.
+- [x] Bounded self-correction loop in `src/lib/models/selfCorrection.ts`: two iterations by default,
+  three maximum, hard validation and scoring before acceptance, strict-improvement rule, history and
+  cancellation.
+- [x] Visual review workspace tab in `src/lib/components/ai/VisualReviewPanel.svelte`: inspect,
+  optimize, actual image, findings, room highlighting, original/improved comparison, score coverage,
+  correction history, token usage, cancel, apply and discard.
+- [x] Offline fallback `deterministicLocalCritique` is measured-geometry-only and explicitly labelled;
+  it sends no image and never simulates live AI output.
+- [x] `npm.cmd run check`: 0 errors, 0 warnings (existing SvelteKit `alias`/`tsconfig` notices only).
+- [x] Production build passed. Full suite: 2,159 tests passed across 226 files. Focused Phase 5
+  suites passed 37/37 across five files plus the benchmark.
+- [x] Chromium browser: visual-review fallback flow 1/1 and existing generation/acceptance flow 1/1.
+  Screenshot: `docs/screenshots/phase5-visual-review-1366x768.png`.
+- [x] 9-case deterministic benchmark: 8/9 feasible, mean score 78.79 at every stage, 0 accepted and
+  8 rejected corrections, 0 provider API calls. This is a negative result, not an AI-quality claim;
+  see `EVALUATION.md` and `PHASE_5_REPORT.md`.
+- [x] Additional safety checks: candidate revision is checked against the live editor before and after
+  inspection; the actual preview is visible before the provider responds; visual prose cannot contain
+  unsupported dimensions, while geometry evidence must exactly match canonical candidate facts.
+- [x] Final commit, PR, merge and deployment status: see `PHASE_5_REPORT.md`.
+- [ ] Live provider vision validation: not run. No provider credentials or spending authorization
+  were available in this environment.

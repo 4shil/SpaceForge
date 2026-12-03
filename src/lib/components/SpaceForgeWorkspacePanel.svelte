@@ -5,12 +5,13 @@
   import { resolveRooms } from '$lib/utils/roomDetection';
   import { createProjectContext } from '$lib/utils/projectContext';
   import SpaceForgeAssistant from '$lib/components/ai/SpaceForgeAssistant.svelte';
+  import VisualReviewPanel from '$lib/components/ai/VisualReviewPanel.svelte';
   import { generateLayoutCandidates, layoutProjectRevision, type LayoutCandidate } from '$lib/models/layoutCandidate';
   import { acceptLayoutCandidate } from '$lib/utils/layoutTransactions';
   import { analyzeLayoutCandidate, DEFAULT_ANALYSIS_WEIGHTS, rankLayoutCandidates, type AnalysisWeights } from '$lib/models/layoutAnalysis';
 
   let { onclose }: { onclose: () => void } = $props();
-  type PanelTab = 'assistant' | 'generate' | 'context' | 'analysis' | 'alternatives' | 'revisions';
+  type PanelTab = 'assistant' | 'generate' | 'context' | 'analysis' | 'alternatives' | 'visual' | 'revisions';
   let tab = $state<PanelTab>('assistant');
   const tabs = [
     { id: 'assistant', label: 'spaceforge.panel.assistant' },
@@ -18,6 +19,7 @@
     { id: 'context', label: 'spaceforge.panel.context' },
     { id: 'analysis', label: 'spaceforge.panel.analysis' },
     { id: 'alternatives', label: 'spaceforge.panel.alternatives' },
+    { id: 'visual', label: 'spaceforge.panel.visual' },
     { id: 'revisions', label: 'spaceforge.panel.revisions' },
   ] as const;
 
@@ -172,6 +174,16 @@
     generationIssues = [];
     generationDiagnostics = [];
     generationState = 'idle';
+  }
+
+  /** Visual review applies only its validated best candidate, as one undoable store edit. */
+  async function applyVisualCandidate(next: LayoutCandidate) {
+    await acceptLayoutCandidate($state.snapshot(next));
+    candidates = [];
+    selectedCandidateId = '';
+    generationIssues = [];
+    generationDiagnostics = [];
+    generationState = 'accepted';
   }
 
   function roomColor(role: LayoutCandidate['rooms'][number]['role']): string {
@@ -394,6 +406,12 @@
           </button>
         {/each}{:else}<p class="border border-dashed border-gray-300 p-4 text-xs leading-relaxed text-gray-500">{$t('sf.generateToCompare')}</p>{/if}
       </div>
+    {:else if tab === 'visual'}
+      {#if project && floor}
+        <VisualReviewPanel candidate={selectedCandidate} {project} {floor} weights={analysisWeights} onapply={applyVisualCandidate} />
+      {:else}
+        <p class="border border-dashed border-gray-300 p-4 text-[11px] leading-4 text-gray-500">{$t('sf.visualNoCandidate')}</p>
+      {/if}
     {:else}
       {#if history.entries.length}
         <ol class="space-y-2">{#each [...history.entries].reverse() as entry, index (`${entry.timestamp}-${index}`)}<li class="rounded-md border border-gray-100 px-3 py-2 text-xs text-gray-600">{entry.description}</li>{/each}</ol>

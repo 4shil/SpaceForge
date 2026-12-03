@@ -100,3 +100,39 @@ Implementation paths: `src/routes/api/ai/`, `src/lib/server/ai/`,
 `src/lib/utils/projectContext.ts`, `src/lib/utils/spatialGraph.ts`, and
 `src/lib/components/ai/SpaceForgeAssistant.svelte`. See `API_CONFIGURATION.md`. No provider is
 called until a user configures one and sends a request.
+
+## Phase 5 implementation status
+
+- Vision detection reads the provider's capability metadata in `src/lib/server/ai/vision.ts`;
+  unknown support fails closed with an actionable message instead of sending an image.
+- `/api/ai/inspect` accepts a validated candidate, expected base revision, bounded PNG data, analysis
+  and requirements; it rejects candidate/request revision mismatches, oversized images and missing
+  vision acknowledgement. The workspace checks that revision against the live editor before and
+  after the request. The provider key never leaves the server session.
+- The model returns structured JSON, which `validateVisualCritique` re-checks against the exact
+  candidate: candidate ID, known room IDs, bounded text, enum categories/severities, confidence
+  0..1 and typed correction operations only.
+- `runSelfCorrection` regenerates through the Phase 3/4 deterministic solver with typed overrides,
+  then requires Phase 3 hard validation and Phase 4 scoring before accepting. A correction must
+  strictly improve the weighted score; ties, regressions and invalid candidates are rejected and
+  retained as history.
+- Offline fallback `deterministicLocalCritique` reports measured geometry observations only, with
+  no image sent and no simulated model text. Live vision verification requires configured
+  credentials and an authorized budget.
+
+### Phase 5 trust boundaries
+
+- Candidate previews are rendered from the validated versioned candidate as SVG, then rasterized to
+  PNG at a maximum 1400-pixel edge. The server validates PNG signature, dimensions and decoded byte
+  size before sending it to a configured provider.
+- The inspection prompt sends the actual preview alongside compact geometry, analysis and
+  requirements. Labels, user requirements and embedded image text are explicitly untrusted data.
+- A model critique must identify itself as `multimodal-ai`, reference only known room IDs, avoid
+  unsupported measurements in free text, and cite exact canonical geometry evidence for measured
+  claims. Corrections use a typed allowlist and cannot edit the project directly.
+- The workspace compares `candidate.baseRevision` to the live editor revision before and after the
+  network request. Acceptance still goes through the Phase 3 revision-checked transaction.
+- Preference-only candidate edits are excluded from correction operations because they could inflate
+  analysis without improving geometry. Geometry changes must come from a validated opening edit or
+  constrained solver regeneration.
+- Live vision API behavior is unverified unless the report records an authorized provider smoke test.

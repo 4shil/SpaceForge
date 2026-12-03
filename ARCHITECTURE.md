@@ -115,3 +115,29 @@ orchestration.
   detected native room facts, not invented candidate scores. No geometry changes occur during analysis.
 - Design observations are deterministic, cite room IDs/evidence and do not apply automatic fixes.
   Lighting is exterior-window potential only; no sun, ventilation or code model is implemented.
+
+## Phase 5 visual review and correction
+
+- `src/lib/utils/candidateImage.ts` draws a `LayoutCandidate` to SVG with labelled room names,
+  dimensions, walls, openings and orientation, then rasterizes it to PNG. It is candidate-only and
+  never reads or mutates the live project.
+- `src/lib/models/visualCritique.ts` defines the versioned critique contract (`VisualCritique`,
+  issue categories, severity, confidence, uncertainty, suggested correction).
+  `validateVisualCritique` rejects malformed output, unknown rooms, out-of-range values and unsafe
+  claims.
+- `src/lib/server/ai/vision.ts` detects vision support from provider capability metadata and validates
+  bounded PNG data, decoded size and dimensions. `src/lib/server/ai/visualInspection.ts` builds the
+  inspection prompt from the candidate, canonical geometry evidence, analysis metrics and
+  requirements. `src/routes/api/ai/inspect/+server.ts` validates the payload and expected revision,
+  checks budget, calls the configured provider and returns a validated critique plus usage.
+- `src/lib/models/correctionEngine.ts` maps validated operations to solver overrides for strategy,
+  entrance, room order and soft objectives; a supported opening edit is validated directly. It
+  rejects arbitrary JSON, JavaScript, preference-only score changes and unrestricted project edits.
+- `src/lib/models/selfCorrection.ts` runs the bounded loop: inspect → validate → regenerate → hard
+  validate → score → accept only if strictly better. Two iterations by default, three maximum.
+  Cancellation and budgets are checked between iterations.
+- `src/lib/components/ai/VisualReviewPanel.svelte` hosts the workflow in the workspace's Visual
+  review tab: actual captured image, findings, room highlighting, original/improved comparison,
+  score coverage, correction history, token usage, cancellation and apply/discard.
+- `deterministicLocalCritique` provides a measured-geometry-only fallback when no provider is
+  configured; it is explicitly labelled and does not send or pretend to analyze an image.
