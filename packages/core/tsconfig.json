@@ -1,0 +1,22 @@
+{
+  "extends": "@pascal/typescript-config/react-library.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": false,
+    "composite": true,
+    "incremental": true,
+    "types": ["bun"]
+  },
+  "include": ["src"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.test-support.ts",
+    "src/contracts/metadata-scan.ts",
+    "src/lib/__fixtures__/incremental-oracle",
+    "src/systems/wall/__fixtures__/wall-assembly-ws5.ts"
+  ]
+}
