@@ -98,6 +98,16 @@ export function validateArchitecturalRequirements(value: unknown): asserts value
     }
   }
 
+  // Unit-aware plausibility ranges: a value is only plausible in its declared unit, so e.g. 1200 is a
+  // centimetre room dimension, never a metre one. Missing/invalid units fall back to 'm' here; the
+  // choices check below still rejects any unsupported non-null unit.
+  const declaredUnit = (value.units as RequirementValue<unknown>).value === 'ft' || (value.units as RequirementValue<unknown>).value === 'cm'
+    ? (value.units as RequirementValue<unknown>).value as 'ft' | 'cm'
+    : 'm';
+  const plotLengthRanges: Record<'m' | 'ft' | 'cm', [number, number]> = { m: [1, 500], ft: [3, 1650], cm: [100, 50_000] };
+  const roomDimensionRanges: Record<'m' | 'ft' | 'cm', [number, number]> = { m: [0.5, 500], ft: [1.5, 1650], cm: [50, 50_000] };
+  const roomAreaRanges: Record<'m' | 'ft' | 'cm', [number, number]> = { m: [0.5, 10_000], ft: [5, 107_639], cm: [5_000, 100_000_000] };
+
   const numberValue = (key: 'plotWidth' | 'plotDepth' | 'bedrooms' | 'bathrooms' | 'northOrientationDegrees', min: number, max: number) => {
     const item = value[key] as RequirementValue<unknown>;
     if (item.value === null) return;
@@ -108,8 +118,8 @@ export function validateArchitecturalRequirements(value: unknown): asserts value
       throw new Error(`Invalid project: designRequirements.${key}.value must be an integer.`);
     }
   };
-  numberValue('plotWidth', 0.1, 100000);
-  numberValue('plotDepth', 0.1, 100000);
+  numberValue('plotWidth', plotLengthRanges[declaredUnit][0], plotLengthRanges[declaredUnit][1]);
+  numberValue('plotDepth', plotLengthRanges[declaredUnit][0], plotLengthRanges[declaredUnit][1]);
   numberValue('bedrooms', 0, 30);
   numberValue('bathrooms', 0, 30);
   numberValue('northOrientationDegrees', 0, 360);
@@ -146,11 +156,13 @@ export function validateArchitecturalRequirements(value: unknown): asserts value
         if (!isRecord(room) || typeof room.room !== 'string' || !room.room.trim() || room.room.length > 80) throw new Error(`Invalid project: designRequirements.roomSizes.value[${index}].room is invalid.`);
         for (const areaKey of ['minimumArea', 'preferredArea'] as const) {
           const area = room[areaKey];
-          if (area !== null && (typeof area !== 'number' || !Number.isFinite(area) || area <= 0 || area > 100000)) throw new Error(`Invalid project: designRequirements.roomSizes.value[${index}].${areaKey} is invalid.`);
+          const [minArea, maxArea] = roomAreaRanges[declaredUnit];
+          if (area !== null && (typeof area !== 'number' || !Number.isFinite(area) || area < minArea || area > maxArea)) throw new Error(`Invalid project: designRequirements.roomSizes.value[${index}].${areaKey} is invalid.`);
         }
         for (const dimensionKey of ['minimumWidth', 'minimumDepth', 'preferredWidth', 'preferredDepth'] as const) {
           const dimension = room[dimensionKey];
-          if (dimension !== undefined && dimension !== null && (typeof dimension !== 'number' || !Number.isFinite(dimension) || dimension <= 0 || dimension > 100000)) {
+          const [minDimension, maxDimension] = roomDimensionRanges[declaredUnit];
+          if (dimension !== undefined && dimension !== null && (typeof dimension !== 'number' || !Number.isFinite(dimension) || dimension < minDimension || dimension > maxDimension)) {
             throw new Error(`Invalid project: designRequirements.roomSizes.value[${index}].${dimensionKey} is invalid.`);
           }
         }

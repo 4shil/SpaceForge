@@ -2,6 +2,7 @@ import type { DesignRequirements, LengthUnit } from '$lib/models/designRequireme
 import { validateDesignRequirements } from '$lib/models/designRequirements';
 import type { ArchitecturalRequirements, RoomSizeRequirement } from '$lib/models/architecturalRequirements';
 import type { Floor, Point, Project, Wall } from '$lib/models/types';
+import { validateLayoutQuality } from '$lib/models/layoutQuality';
 import { readProject } from '$lib/utils/projectValidation';
 import { resolveRooms } from '$lib/utils/roomDetection';
 
@@ -121,6 +122,12 @@ export class LayoutGenerationError extends Error {}
 const ALGORITHM = 'bounded-deterministic-grid-strategy-search-v2';
 const MAX_TIMEOUT_MS = 2_000;
 const MAX_ROOM_COUNT = 18;
+// Residential plausibility ceilings for this single-floor generator (design heuristics, not code compliance):
+// no room cell — circulation included — may span more than 15 m or clear more than 60 m², and no envelope
+// side may exceed 60 m. Without these, equal row-strip subdivision of a large envelope passes minimum-only checks.
+const MAX_ROOM_DIMENSION_CM = 1_500;
+const MAX_ROOM_AREA_M2 = 60;
+const MAX_ENVELOPE_DIMENSION_CM = 6_000;
 const EPSILON = 0.01;
 const DEFAULT_THICKNESS_CM = 15;
 const MIN_INTERIOR_DOOR_CM = 90;
@@ -247,8 +254,8 @@ function getPlot(brief: DesignRequirements): { widthCm: number | null; depthCm: 
   if (width === null || depth === null) issues.push('Enter both plot width and depth before generating a layout.');
   const widthCm = width === null ? null : Math.round(width * scale);
   const depthCm = depth === null ? null : Math.round(depth * scale);
-  if (widthCm !== null && (widthCm < 500 || widthCm > 50_000)) issues.push('Plot width must convert to between 5 m and 500 m for this conceptual generator.');
-  if (depthCm !== null && (depthCm < 500 || depthCm > 50_000)) issues.push('Plot depth must convert to between 5 m and 500 m for this conceptual generator.');
+  if (widthCm !== null && (widthCm < 500 || widthCm > MAX_ENVELOPE_DIMENSION_CM)) issues.push('Plot width must convert to between 5 m and 60 m for this single-floor residential generator; a wider envelope would be rejected instead of generating implausible room strips.');
+  if (depthCm !== null && (depthCm < 500 || depthCm > MAX_ENVELOPE_DIMENSION_CM)) issues.push('Plot depth must convert to between 5 m and 60 m for this single-floor residential generator; a deeper envelope would be rejected instead of generating implausible room strips.');
   return { widthCm, depthCm, source, issues };
 }
 
@@ -261,9 +268,29 @@ function effectiveBrief(brief: DesignRequirements): DesignRequirements {
   };
   applyNumber('bedrooms', ai.bedrooms);
   applyNumber('bathrooms', ai.bathrooms);
-  if (ai.plotWidth.value !== null && ai.plotWidth.source !== 'missing') result.plot.width = ai.plotWidth.value;
-  if (ai.plotDepth.value !== null && ai.plotDepth.source !== 'missing') result.plot.depth = ai.plotDepth.value;
+  // DesignRequirements.plot.unit is only 'm' | 'ft', so a centimetre AI brief must be converted to
+  // metres (lengths /100, areas /10_000) before copying — labelling raw cm values as 'm' inflates them 100x.
+  const isCmBrief = ai.units.value === 'cm' && ai.units.source !== 'missing';
+  if (ai.plotWidth.value !== null && ai.plotWidth.source !== 'missing') result.plot.width = isCmBrief ? ai.plotWidth.value / 100 : ai.plotWidth.value;
+  if (ai.plotDepth.value !== null && ai.plotDepth.source !== 'missing') result.plot.depth = isCmBrief ? ai.plotDepth.value / 100 : ai.plotDepth.value;
   if (ai.units.value !== null && ai.units.source !== 'missing') result.plot.unit = ai.units.value === 'cm' ? 'm' : ai.units.value;
+  if (isCmBrief) {
+    // Normalize the nested AI brief too, so downstream readers of ai.* + ai.units (getPlot/roomSeeds) agree
+    // with result.plot instead of re-applying a cm scale to already-converted values.
+    ai.units.value = 'm';
+    if (ai.plotWidth.value !== null) ai.plotWidth.value /= 100;
+    if (ai.plotDepth.value !== null) ai.plotDepth.value /= 100;
+    if (ai.roomSizes.value !== null && ai.roomSizes.source !== 'missing') {
+      for (const size of ai.roomSizes.value) {
+        if (size.minimumWidth != null) size.minimumWidth /= 100;
+        if (size.minimumDepth != null) size.minimumDepth /= 100;
+        if (size.preferredWidth != null) size.preferredWidth /= 100;
+        if (size.preferredDepth != null) size.preferredDepth /= 100;
+        if (size.minimumArea != null) size.minimumArea /= 10_000;
+        if (size.preferredArea != null) size.preferredArea /= 10_000;
+      }
+    }
+  }
   if (ai.kitchen.value !== null && ai.kitchen.source !== 'missing') result.kitchen = true;
   if (ai.additionalRooms.value !== null && ai.additionalRooms.source !== 'missing') {
     const extras = ai.additionalRooms.value.filter(name => !['living room', 'living', 'dining room', 'dining', 'kitchen'].includes(normalizedName(name)));
@@ -643,10 +670,28 @@ export async function generateLayoutCandidates(
         diagnostics.push(`${strategy}: ${minFails.map(cell => `${cell.room.name} would be ${Math.max(0, cell.rect.width - wallThicknessCm)} × ${Math.max(0, cell.rect.depth - wallThicknessCm)} cm clear; minimum is ${cell.room.minimumWidth} × ${cell.room.minimumDepth} cm and ${cell.room.minimumArea.toFixed(1)} m².`).join(' ')}`);
         continue;
       }
+      // Plausibility ceiling (mirrored in validateLayoutCandidate): reject mega-strip occupied
+      // cells instead of building a candidate that only passes minimum checks. Circulation is
+      // exempt from side/area caps (as in layoutQuality) but not the envelope cap.
+      const oversizeFails = cells.filter(cell => {
+        if (cell.room.role === 'circulation') return false;
+        const clearAreaM2 = Math.max(0, cell.rect.width - wallThicknessCm) * Math.max(0, cell.rect.depth - wallThicknessCm) / 10_000;
+        return cell.rect.width > MAX_ROOM_DIMENSION_CM || cell.rect.depth > MAX_ROOM_DIMENSION_CM || clearAreaM2 > MAX_ROOM_AREA_M2 + EPSILON;
+      });
+      if (oversizeFails.length) {
+        diagnostics.push(`${strategy}: ${oversizeFails.map(cell => `${cell.room.name} would be ${cell.rect.width} × ${cell.rect.depth} cm, exceeding the ${MAX_ROOM_DIMENSION_CM} cm dimension or ${MAX_ROOM_AREA_M2} m² area plausibility ceiling for a single-floor residential room.`).join(' ')}`);
+        continue;
+      }
       try {
         const elapsedMs = Date.now() - started;
         const candidate = buildCandidate(brief, seeded.rooms, cells, normalizedOptions, strategy, entranceSide, explored, elapsedMs, { ...plot, widthCm: plot.widthCm, depthCm: plot.depthCm });
         if (!candidateMeetsRoomMinimums(candidate)) continue;
+        const quality = validateLayoutQuality(candidate);
+        if (quality.errors.length) {
+          diagnostics.push(`${strategy}: rejected by layout quality: ${quality.errors.map(f => f.message).join(' ')}`);
+          continue;
+        }
+        if (quality.warnings.length) diagnostics.push(`${strategy}: quality warnings: ${quality.warnings.map(f => f.message).join(' ')}`);
         const signature = candidate.rooms.map(room => `${room.id}:${room.rect.x},${room.rect.y},${room.rect.width},${room.rect.depth}`).sort().join('|');
         if (seen.has(signature)) continue;
         seen.add(signature);
@@ -678,6 +723,7 @@ export function validateLayoutCandidate(candidate: LayoutCandidate): void {
   if (!candidate || candidate.version !== 2 || candidate.coordinateUnits !== 'cm' || candidate.generationStatus !== 'feasible') fail('Candidate version, units, or generation status is invalid.');
   if (!candidate.projectId || !candidate.floorId || !candidate.baseRevision || !candidate.id) fail('Candidate is missing its project, floor, revision, or identity.');
   if (!Number.isSafeInteger(candidate.plotConstraints.widthCm) || !Number.isSafeInteger(candidate.plotConstraints.depthCm) || candidate.plotConstraints.widthCm <= 0 || candidate.plotConstraints.depthCm <= 0) fail('Candidate envelope dimensions must be positive integer centimetres.');
+  if (candidate.plotConstraints.widthCm > MAX_ENVELOPE_DIMENSION_CM || candidate.plotConstraints.depthCm > MAX_ENVELOPE_DIMENSION_CM) fail(`Candidate envelope exceeds the ${MAX_ENVELOPE_DIMENSION_CM} cm (60 m) maximum for this single-floor residential generator.`);
   if (candidate.rooms.length < 2 || candidate.rooms.length > MAX_ROOM_COUNT) fail(`Candidate must contain between 2 and ${MAX_ROOM_COUNT} spaces.`);
   const [p0, p1, p2, p3] = candidate.buildingEnvelope;
   if (!p0 || !p1 || !p2 || !p3 || p0.x !== 0 || p0.y !== 0 || p1.x !== candidate.plotConstraints.widthCm || p1.y !== 0 || p2.x !== p1.x || p2.y !== candidate.plotConstraints.depthCm || p3.x !== 0 || p3.y !== p2.y) fail('Candidate building envelope must be a plot-sized axis-aligned rectangle at the declared origin.');
@@ -685,6 +731,12 @@ export function validateLayoutCandidate(candidate: LayoutCandidate): void {
   for (const room of candidate.rooms) {
     if (!room.id || roomsById.has(room.id) || !Number.isSafeInteger(room.rect.x) || !Number.isSafeInteger(room.rect.y) || !Number.isSafeInteger(room.rect.width) || !Number.isSafeInteger(room.rect.depth) || room.rect.width <= 0 || room.rect.depth <= 0) fail(`Room ${room.name || '(unnamed)'} has an invalid or duplicate identity/dimension.`);
     if (room.rect.x < 0 || room.rect.y < 0 || room.rect.x + room.rect.width > candidate.plotConstraints.widthCm || room.rect.y + room.rect.depth > candidate.plotConstraints.depthCm) fail(`Room "${room.name}" exceeds the building envelope.`);
+    // Occupied-room caps only; circulation cells are exempt (matching layoutQuality and
+    // quality_control.md), while the envelope cap above still applies to the whole plan.
+    if (room.role !== 'circulation') {
+      if (room.rect.width > MAX_ROOM_DIMENSION_CM || room.rect.depth > MAX_ROOM_DIMENSION_CM) fail(`Room "${room.name}" exceeds the ${MAX_ROOM_DIMENSION_CM} cm (15 m) dimension plausibility ceiling.`);
+      if (room.clear.areaM2 > MAX_ROOM_AREA_M2 + EPSILON) fail(`Room "${room.name}" exceeds the ${MAX_ROOM_AREA_M2} m² area plausibility ceiling.`);
+    }
     const dimensionsFit = (room.clear.width + EPSILON >= room.minimum.width && room.clear.depth + EPSILON >= room.minimum.depth)
       || (room.clear.width + EPSILON >= room.minimum.depth && room.clear.depth + EPSILON >= room.minimum.width);
     if (!dimensionsFit || room.clear.areaM2 + EPSILON < room.minimum.areaM2) fail(`Room "${room.name}" does not meet its minimum clear dimensions.`);

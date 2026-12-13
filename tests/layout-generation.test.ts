@@ -225,3 +225,88 @@ describe('candidate conversion and transactional acceptance', () => {
     expect(() => validateLayoutCandidate(overlapping)).toThrow(/overlap/i);
   });
 });
+
+describe('geometry unit and plausibility regressions', () => {
+  const aiBrief = (overrides: Partial<import('$lib/models/architecturalRequirements').ArchitecturalRequirements> = {}): import('$lib/models/architecturalRequirements').ArchitecturalRequirements => ({
+    version: 1 as const,
+    buildingType: { value: 'single-floor-residential', source: 'user' } as const,
+    projectName: { value: null, source: 'missing' } as const,
+    brief: { value: 'Home', source: 'user' } as const,
+    plotWidth: { value: 12, source: 'user' } as const,
+    plotDepth: { value: 10, source: 'user' } as const,
+    units: { value: 'm', source: 'user' } as const,
+    bedrooms: { value: 1, source: 'user' } as const,
+    bathrooms: { value: 1, source: 'user' } as const,
+    roomSizes: { value: [], source: 'user' } as const,
+    adjacencyPreferences: { value: [], source: 'user' } as const,
+    kitchen: { value: 'open', source: 'user' } as const,
+    additionalRooms: { value: [], source: 'user' } as const,
+    furnitureRequirements: { value: [], source: 'user' } as const,
+    entrance: { value: 'south', source: 'user' } as const,
+    northOrientationDegrees: { value: 0, source: 'user' } as const,
+    daylight: { value: 'balanced', source: 'user' } as const,
+    privacy: { value: 'balanced', source: 'user' } as const,
+    accessibility: { value: 'standard', source: 'user' } as const,
+    style: { value: 'modern', source: 'user' } as const,
+    hardConstraints: { value: [], source: 'user' } as const,
+    softPreferences: { value: [], source: 'user' } as const,
+    ...overrides,
+  });
+
+  it('converts a centimetre AI brief to centimetre candidate dimensions without the 100x trap', async () => {
+    const requirements = brief();
+    requirements.aiUnderstanding = aiBrief({
+      plotWidth: { value: 1200, source: 'user' },
+      plotDepth: { value: 1000, source: 'user' },
+      units: { value: 'cm', source: 'user' },
+      roomSizes: { value: [{ room: 'Bedroom', minimumArea: 90_000, preferredArea: 120_000, minimumWidth: 300, minimumDepth: 300, preferredWidth: 350, preferredDepth: 350 }], source: 'user' },
+    });
+    const result = await generate(projectWithBrief(requirements));
+    expect(result.status).toBe('feasible');
+    const candidate = result.candidates[0];
+    expect(candidate.plotConstraints.widthCm).toBe(1200);
+    expect(candidate.plotConstraints.depthCm).toBe(1000);
+    const bedroom = candidate.rooms.find(room => room.name === 'Bedroom 1');
+    expect(bedroom?.minimum.width).toBe(300);
+    expect(bedroom?.minimum.depth).toBe(300);
+    expect(bedroom?.minimum.areaM2).toBe(9);
+  });
+
+  it('rejects a 100 x 10 m envelope instead of generating mega-strip rooms', async () => {
+    const result = await generate(projectWithBrief(brief({ plot: { width: 100, depth: 10, unit: 'm' } })));
+    expect(result.status).toBe('infeasible');
+    expect(result.candidates).toEqual([]);
+    expect([...result.blockingIssues, ...result.diagnostics].join(' ')).toMatch(/60 m/);
+    for (const candidate of result.candidates) {
+      for (const room of candidate.rooms) {
+        expect(room.rect.width).toBeLessThanOrEqual(1500);
+        expect(room.rect.depth).toBeLessThanOrEqual(1500);
+        expect(room.clear.areaM2).toBeLessThanOrEqual(60);
+      }
+    }
+    const wide = await generate(projectWithBrief(brief({ plot: { width: 40, depth: 10, unit: 'm' } })));
+    for (const candidate of wide.candidates) {
+      for (const room of candidate.rooms) {
+        expect(room.rect.width).toBeLessThanOrEqual(1500);
+        expect(room.rect.depth).toBeLessThanOrEqual(1500);
+        expect(room.clear.areaM2).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+
+  it('rejects centimetre-scale values declared in metres', async () => {
+    const { validateArchitecturalRequirements } = await import('$lib/models/architecturalRequirements');
+    expect(() => validateArchitecturalRequirements(aiBrief({
+      plotWidth: { value: 10_000, source: 'user' },
+    }))).toThrow(/designRequirements\.plotWidth\.value is out of range/);
+    expect(() => validateArchitecturalRequirements(aiBrief({
+      roomSizes: { value: [{ room: 'Bedroom', minimumArea: null, preferredArea: null, minimumWidth: 1200 }], source: 'user' },
+    }))).toThrow(/roomSizes\.value\[0\]\.minimumWidth is invalid/);
+    expect(() => validateArchitecturalRequirements(aiBrief({
+      plotWidth: { value: 1200, source: 'user' },
+      plotDepth: { value: 1000, source: 'user' },
+      units: { value: 'cm', source: 'user' },
+      roomSizes: { value: [{ room: 'Bedroom', minimumArea: 90_000, preferredArea: 120_000, minimumWidth: 300, minimumDepth: 300 }], source: 'user' },
+    }))).not.toThrow();
+  });
+});
