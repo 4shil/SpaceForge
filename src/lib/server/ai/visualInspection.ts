@@ -4,7 +4,7 @@
  * the model's critique is untrusted until validated against the candidate.
  */
 import type { CandidateAnalysis } from '$lib/models/layoutAnalysis';
-import type { LayoutCandidate } from '$lib/models/layoutCandidate';
+import { candidateEnvelopeSize, type LayoutCandidate } from '$lib/models/layoutCandidate';
 import type { DesignRequirements } from '$lib/models/designRequirements';
 import { candidateGeometryEvidence, parseVisualCritique, type VisualCritique } from '$lib/models/visualCritique';
 import type { ChatMessage } from './provider';
@@ -39,7 +39,7 @@ Required JSON shape:
 export function compactCandidate(candidate: LayoutCandidate) {
   return {
     id: candidate.id, strategy: candidate.strategy, entranceRoomId: candidate.entranceRoomId, entranceSide: candidate.entranceSide,
-    envelope: candidate.plotConstraints,
+    envelope: candidateEnvelopeSize(candidate), plot: candidate.plotConstraints,
     rooms: candidate.rooms.map(room => ({ id: room.id, name: room.name, role: room.role, required: room.required, zone: room.zone, rect: room.rect, clear: room.clear, minimum: room.minimum, preferred: room.preferred, adjacentRoomIds: room.adjacentRoomIds })),
     walls: candidate.walls.map(wall => ({ id: wall.id, start: wall.start, end: wall.end, thicknessCm: wall.thicknessCm, exterior: wall.exterior, roomIds: wall.roomIds })),
     openings: candidate.openings.map(opening => ({ id: opening.id, kind: opening.kind, wallId: opening.wallId, position: opening.position, widthCm: opening.widthCm, exterior: opening.exterior, connectsRoomIds: opening.connectsRoomIds })),

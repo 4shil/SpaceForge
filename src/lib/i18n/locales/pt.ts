@@ -1817,7 +1817,7 @@ export const pt = {
   "spaceforge.generation.intro": "Crie geometria nativa editável a partir dos requisitos salvos neste projeto.",
   "spaceforge.generation.requirements": "Revisão dos requisitos",
   "spaceforge.generation.noPrompt": "Requisitos estruturados dos cômodos",
-  "spaceforge.generation.envelopeAssumption": "O terreno é tratado como um envelope retangular edificável, sem recuos. Revise essa suposição antes de aplicar.",
+  "spaceforge.generation.envelopeAssumption": "A implantação do edifício é dimensionada a partir do programa de cômodos e limitada pelo terreno retangular, sem recuos presumidos. Revise essa suposição antes de aplicar.",
   "spaceforge.generation.wallThickness": "Espessura da parede (cm)",
   "spaceforge.generation.blankFloorOnly": "A geração só pode ser aplicada em um pavimento ativo vazio. A geometria existente é preservada.",
   "spaceforge.generation.deterministicNotice": "Solver determinístico baseado nos requisitos. Funciona sem provedor de IA; nenhum projeto é certificado para construção.",

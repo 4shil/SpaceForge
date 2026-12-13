@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import type { CandidateAnalysis } from '$lib/models/layoutAnalysis';
-  import type { LayoutCandidate } from '$lib/models/layoutCandidate';
+  import { candidateEnvelopeSize, type LayoutCandidate } from '$lib/models/layoutCandidate';
   import { openingEndpoints, roomCenter, roomZoneColor } from '$lib/utils/spaceforgeHelpers';
 
   interface Props {
@@ -26,11 +26,12 @@
     compact = false,
   }: Props = $props();
 
-  let minDim = $derived(Math.min(candidate.plotConstraints.widthCm, candidate.plotConstraints.depthCm));
+  let envelopeSize = $derived(candidateEnvelopeSize(candidate));
+  let minDim = $derived(Math.min(envelopeSize.widthCm, envelopeSize.depthCm));
 </script>
 
 <svg
-  viewBox={`0 0 ${candidate.plotConstraints.widthCm} ${candidate.plotConstraints.depthCm}`}
+  viewBox={`0 0 ${envelopeSize.widthCm} ${envelopeSize.depthCm}`}
   role={compact ? undefined : 'img'}
   aria-hidden={compact ? 'true' : undefined}
   aria-label={compact ? undefined : $t('spaceforge.generation.preview')}
@@ -39,7 +40,7 @@
     : 'mx-auto block max-h-[300px] w-full'}
 >
   {#if !compact}
-    <rect x="0" y="0" width={candidate.plotConstraints.widthCm} height={candidate.plotConstraints.depthCm} fill="#ffffff" />
+    <rect x="0" y="0" width={envelopeSize.widthCm} height={envelopeSize.depthCm} fill="#ffffff" />
   {/if}
 
   {#each candidate.rooms as room (room.id)}

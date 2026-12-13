@@ -1,5 +1,5 @@
 import type { DesignRequirements } from '$lib/models/designRequirements';
-import { validateLayoutCandidate, type LayoutCandidate, type LayoutRoom } from '$lib/models/layoutCandidate';
+import { candidateEnvelopeSize, validateLayoutCandidate, type LayoutCandidate, type LayoutRoom } from '$lib/models/layoutCandidate';
 
 export type AnalysisMetricId = 'spaceEfficiency' | 'connectivity' | 'privacy' | 'exteriorAccess' | 'preferences';
 export interface AnalysisWeights extends Record<AnalysisMetricId, number> {}
@@ -96,7 +96,9 @@ export function analyzeLayoutCandidate(candidate: LayoutCandidate, weights: Part
   let hardValid = true, hardErrors: string[] = [];
   try { validateLayoutCandidate(candidate); } catch (error) { hardValid = false; hardErrors = [error instanceof Error ? error.message : 'Candidate failed deterministic validation.']; }
   const w = { ...DEFAULT_ANALYSIS_WEIGHTS, ...weights };
-  const rooms = candidate.rooms, totalEnvelope = candidate.plotConstraints.widthCm * candidate.plotConstraints.depthCm / 10_000;
+  const rooms = candidate.rooms;
+  const envelopeSize = candidateEnvelopeSize(candidate);
+  const totalEnvelope = envelopeSize.widthCm * envelopeSize.depthCm / 10_000;
   const enclosedClearArea = rooms.reduce((sum, room) => sum + areaOf(room), 0);
   const usableArea = rooms.filter(room => room.zone !== 'circulation').reduce((sum, room) => sum + areaOf(room), 0);
   const circulationRooms = rooms.filter(room => room.zone === 'circulation');
@@ -120,7 +122,7 @@ export function analyzeLayoutCandidate(candidate: LayoutCandidate, weights: Part
   const preferenceScore = [size.score, adjacency.score].filter((v): v is number => v !== null).length
     ? [size.score, adjacency.score].filter((v): v is number => v !== null).reduce((a, b) => a + b, 0) / [size.score, adjacency.score].filter((v): v is number => v !== null).length : null;
   const values: Record<AnalysisMetricId, { raw: number | null; score: number | null; evidence: string[]; explanation: string; limitation: string | null }> = {
-    spaceEfficiency: { raw: totalEnvelope > 0 ? usableArea / totalEnvelope : null, score: totalEnvelope > 0 ? clamp(100 * usableArea / totalEnvelope) : null, evidence: [`Usable room clear area ${usableArea.toFixed(1)} m²`, `Total clear area including circulation ${enclosedClearArea.toFixed(1)} m²`, `Configured envelope ${totalEnvelope.toFixed(1)} m²`, `Circulation ${circulationArea.toFixed(1)} m²`], explanation: 'Clear area of non-circulation rooms divided by the configured rectangular building envelope.', limitation: 'The Phase 3 envelope is an assumed buildable envelope with zero setbacks; this ratio is not plot utilization.' },
+    spaceEfficiency: { raw: totalEnvelope > 0 ? usableArea / totalEnvelope : null, score: totalEnvelope > 0 ? clamp(100 * usableArea / totalEnvelope) : null, evidence: [`Usable room clear area ${usableArea.toFixed(1)} m²`, `Total clear area including circulation ${enclosedClearArea.toFixed(1)} m²`, `Building envelope ${totalEnvelope.toFixed(1)} m²`, `Circulation ${circulationArea.toFixed(1)} m²`], explanation: 'Clear area of non-circulation rooms divided by the configured rectangular building envelope.', limitation: 'The building envelope is sized from the room programme and capped by the plot, with zero setbacks assumed; this ratio is not plot utilization.' },
     connectivity: { raw: depthScore === null ? null : maxDistance, score: depthScore, evidence: [`All ${important.length} required rooms are reachable by the validated door graph`, `Maximum required-room door distance ${maxDistance}`], explanation: 'Rewards shorter door-graph paths from the entry to required rooms.', limitation: 'Door graph distance does not model walking distance or door maneuvering.' },
     privacy: { raw: privateDistance, score: privateScore, evidence: bedrooms.map(room => `${room.name} is ${privateDistance === null ? 'not comparable to a public room' : `${Math.min(...publicRooms.map(pub => distancesFrom(graph, room.id).get(pub.id) ?? 0))} door transitions from the nearest public room`}`), explanation: 'Uses shortest door-graph distance from each bedroom to public rooms and direct public/private adjacency.', limitation: 'Public/private zoning and distance preferences are design heuristics, not universal rules.' },
     exteriorAccess: { raw: daylightRooms.length ? windowed.size / daylightRooms.length : null, score: exteriorScore, evidence: [`${daylightRooms.filter(room => windowed.has(room.id)).length} of ${daylightRooms.length} living/bedroom/kitchen spaces have an exterior window`], explanation: 'Share of living and sleeping spaces with a generated exterior window.', limitation: 'This measures opening presence only; it is not daylight or ventilation simulation.' },
@@ -158,7 +160,8 @@ export function rankLayoutCandidates<T extends LayoutCandidate>(candidates: T[],
       const aRooms = item.candidate.rooms, bById = new Map(existing.candidate.rooms.map(room => [room.id, room]));
       const comparable = aRooms.filter(room => bById.has(room.id));
       if (!comparable.length) return false;
-      const scale = Math.max(item.candidate.plotConstraints.widthCm, item.candidate.plotConstraints.depthCm);
+      const envelopeSize = candidateEnvelopeSize(item.candidate);
+      const scale = Math.max(envelopeSize.widthCm, envelopeSize.depthCm);
       const meanShift = comparable.reduce((sum, room) => {
         const other = bById.get(room.id)!;
         return sum + Math.abs(room.rect.x - other.rect.x) + Math.abs(room.rect.y - other.rect.y)

@@ -61,7 +61,7 @@ export interface LayoutCandidate {
     widthCm: number;
     depthCm: number;
     source: 'user' | 'assumption';
-    interpretation: 'rectangular-plot-used-as-building-envelope';
+    interpretation: 'rectangular-plot-used-as-building-envelope' | 'footprint-sized-to-programme-capped-by-plot';
     setbacksCm: number;
   };
   entranceRoomId: string;
@@ -128,6 +128,12 @@ const MAX_ROOM_COUNT = 18;
 const MAX_ROOM_DIMENSION_CM = 1_500;
 const MAX_ROOM_AREA_M2 = 60;
 const MAX_ENVELOPE_DIMENSION_CM = 6_000;
+// Footprint sizing (heuristic allowance for walls/circulation beyond room clear areas, not code):
+// the building footprint targets max(preferred-area sum x 1.30, minimum-area sum x 1.15), capped by
+// the plot; when that target reaches 98% of the plot area the envelope is the plot exactly.
+const FOOTPRINT_PREFERRED_ALLOWANCE = 1.3;
+const FOOTPRINT_MINIMUM_ALLOWANCE = 1.15;
+const FOOTPRINT_FULL_PLOT_THRESHOLD = 0.98;
 const EPSILON = 0.01;
 const DEFAULT_THICKNESS_CM = 15;
 const MIN_INTERIOR_DOOR_CM = 90;
@@ -211,6 +217,18 @@ function roomSeeds(brief: DesignRequirements): { rooms: RoomSeed[]; blockingIssu
     additional: { width: 200, depth: 200, area: 4 },
     circulation: { width: 120, depth: 150, area: 1.8 },
   };
+  // Preferred clear sizes are the generator's proportion targets when the brief supplies none
+  // (AI submissions often leave preferreds null). Explicit user/AI preferreds still win per-field;
+  // these defaults do not affect minimumSource, which tracks minimums only.
+  const preferredDefaults: Record<RoomRole, { width: number; depth: number; area: number }> = {
+    bedroom: { width: 330, depth: 360, area: 11.9 },
+    bathroom: { width: 170, depth: 220, area: 3.7 },
+    kitchen: { width: 300, depth: 350, area: 10.5 },
+    living: { width: 420, depth: 480, area: 18 },
+    dining: { width: 300, depth: 320, area: 9.6 },
+    additional: { width: 280, depth: 300, area: 8.4 },
+    circulation: { width: 120, depth: 200, area: 2.4 },
+  };
 
   const rooms = seeds.map((seed, index): RoomSeed => {
     const match = userSizes.find((size: RoomSizeRequirement) => normalizedName(size.room) === normalizedName(seed.name))
@@ -228,9 +246,9 @@ function roomSeeds(brief: DesignRequirements): { rooms: RoomSeed[]; blockingIssu
       minimumDepth: depth,
       minimumArea: area,
       minimumSource: explicitMinimum ? 'user' : 'default',
-      preferredWidth: match?.preferredWidth != null ? Math.round(match.preferredWidth * dimensionScale) : null,
-      preferredDepth: match?.preferredDepth != null ? Math.round(match.preferredDepth * dimensionScale) : null,
-      preferredArea: match?.preferredArea != null ? match.preferredArea * scaleArea / 10_000 : null,
+      preferredWidth: match?.preferredWidth != null ? Math.round(match.preferredWidth * dimensionScale) : preferredDefaults[seed.role].width,
+      preferredDepth: match?.preferredDepth != null ? Math.round(match.preferredDepth * dimensionScale) : preferredDefaults[seed.role].depth,
+      preferredArea: match?.preferredArea != null ? match.preferredArea * scaleArea / 10_000 : preferredDefaults[seed.role].area,
     };
   });
 
@@ -257,6 +275,30 @@ function getPlot(brief: DesignRequirements): { widthCm: number | null; depthCm: 
   if (widthCm !== null && (widthCm < 500 || widthCm > MAX_ENVELOPE_DIMENSION_CM)) issues.push('Plot width must convert to between 5 m and 60 m for this single-floor residential generator; a wider envelope would be rejected instead of generating implausible room strips.');
   if (depthCm !== null && (depthCm < 500 || depthCm > MAX_ENVELOPE_DIMENSION_CM)) issues.push('Plot depth must convert to between 5 m and 60 m for this single-floor residential generator; a deeper envelope would be rejected instead of generating implausible room strips.');
   return { widthCm, depthCm, source, issues };
+}
+
+/**
+ * Derive the building footprint from the room programme, capped by the plot (aspect preserved).
+ * Tight plots keep the historical behaviour — envelope exactly equals the plot — while oversized
+ * plots shrink to the programme target instead of inflating every room proportionally.
+ */
+function programmeEnvelope(
+  plot: { widthCm: number; depthCm: number },
+  rooms: RoomSeed[],
+): { widthCm: number; depthCm: number; interpretation: LayoutCandidate['plotConstraints']['interpretation'] } {
+  const plotAreaCm2 = plot.widthCm * plot.depthCm;
+  const sumPreferredCm2 = rooms.reduce((sum, room) => sum + (room.preferredArea ?? room.minimumArea) * 10_000, 0);
+  const sumMinimumCm2 = rooms.reduce((sum, room) => sum + room.minimumArea * 10_000, 0);
+  const targetCm2 = Math.max(sumPreferredCm2 * FOOTPRINT_PREFERRED_ALLOWANCE, sumMinimumCm2 * FOOTPRINT_MINIMUM_ALLOWANCE);
+  if (targetCm2 >= FOOTPRINT_FULL_PLOT_THRESHOLD * plotAreaCm2) {
+    return { widthCm: plot.widthCm, depthCm: plot.depthCm, interpretation: 'rectangular-plot-used-as-building-envelope' };
+  }
+  const scale = Math.sqrt(targetCm2 / plotAreaCm2);
+  return {
+    widthCm: Math.min(plot.widthCm, Math.max(500, Math.round(plot.widthCm * scale))),
+    depthCm: Math.min(plot.depthCm, Math.max(500, Math.round(plot.depthCm * scale))),
+    interpretation: 'footprint-sized-to-programme-capped-by-plot',
+  };
 }
 
 function effectiveBrief(brief: DesignRequirements): DesignRequirements {
@@ -326,6 +368,62 @@ function planSide(cardinal: CardinalSide, northDegrees: number | null): Cardinal
   return y >= 0 ? 'south' : 'north';
 }
 
+/**
+ * Split `total` integer centimetres proportionally to `weights`, iteratively clamping any share
+ * below its minimum to that minimum and redistributing the remainder among unclamped shares.
+ * If the minimums alone exceed the total, fall back to pure proportional shares (the caller's
+ * minimum checks then report infeasibility). Float shares become integer sizes by cumulative
+ * rounding, so sizes sum exactly to `total` and integer clamped minimums are preserved exactly.
+ */
+function allocateWeightedSizes(total: number, weights: number[], minimums: number[]): number[] {
+  const count = weights.length;
+  if (!count) return [];
+  const cleanWeights = weights.map(weight => Number.isFinite(weight) && weight > 0 ? weight : 0);
+  const proportional = (indexes: number[], amount: number): Map<number, number> => {
+    const weightSum = indexes.reduce((sum, index) => sum + cleanWeights[index], 0);
+    return new Map(indexes.map(index => [index, weightSum > 0 ? amount * cleanWeights[index] / weightSum : amount / indexes.length]));
+  };
+  let shares: number[];
+  if (minimums.reduce((sum, minimum) => sum + minimum, 0) > total) {
+    const all = proportional(weights.map((_, index) => index), total);
+    shares = weights.map((_, index) => all.get(index)!);
+  } else {
+    const clamped = new Array<boolean>(count).fill(false);
+    shares = new Array<number>(count).fill(0);
+    let active = weights.map((_, index) => index);
+    // Each clamping pass fixes at least one more share, so `count` passes suffice; the final
+    // redistribution of the unclamped remainder keeps the total exact even if the cap is hit.
+    for (let pass = 0; pass < count && active.length; pass++) {
+      const clampedTotal = shares.reduce((sum, share, index) => sum + (clamped[index] ? share : 0), 0);
+      const tentative = proportional(active, total - clampedTotal);
+      let clampedAny = false;
+      for (const index of active) {
+        if (tentative.get(index)! < minimums[index] - EPSILON) {
+          shares[index] = minimums[index];
+          clamped[index] = true;
+          clampedAny = true;
+        } else {
+          shares[index] = tentative.get(index)!;
+        }
+      }
+      if (!clampedAny) break;
+      active = active.filter(index => !clamped[index]);
+    }
+    const clampedTotal = shares.reduce((sum, share, index) => sum + (clamped[index] ? share : 0), 0);
+    const rest = proportional(active, total - clampedTotal);
+    for (const index of active) shares[index] = rest.get(index)!;
+  }
+  const sizes: number[] = [];
+  let cumulative = 0, boundary = 0;
+  shares.forEach((share, index) => {
+    cumulative += share;
+    const end = index === count - 1 ? total : Math.round(cumulative);
+    sizes.push(end - boundary);
+    boundary = end;
+  });
+  return sizes;
+}
+
 function rectanglesForRows(
   rooms: RoomSeed[], rowCounts: number[], widthCm: number, depthCm: number, wallThicknessCm: number,
   entranceSide: CardinalSide,
@@ -346,17 +444,37 @@ function rectanglesForRows(
     const [entry] = cellRooms.splice(entryIndex, 1);
     cellRooms.splice(Math.max(0, Math.min(cellRooms.length, entryCellIndex)), 0, entry);
   }
+  // Programme-weighted subdivision: column widths follow each room's preferred width and row
+  // heights follow the deepest preferred room in the row, with minimum-size clamping (see
+  // allocateWeightedSizes) instead of equal row/column strips. Surplus envelope area is still
+  // distributed proportionally, so oversized plots inflate every room above its preferred size.
+  const rowRooms: RoomSeed[][] = [];
+  let assignmentIndex = 0;
+  for (const count of rowCounts) {
+    rowRooms.push(cellRooms.slice(assignmentIndex, assignmentIndex + count));
+    assignmentIndex += count;
+  }
+  const rowHeights = allocateWeightedSizes(
+    usableDepth,
+    rowRooms.map(row => row.reduce((max, room) => Math.max(max, room.preferredDepth ?? room.minimumDepth), 0)),
+    rowRooms.map(row => row.reduce((max, room) => Math.max(max, room.minimumDepth + wallThicknessCm), 0)),
+  );
   let roomIndex = 0;
+  let rowY = yMin;
   for (let row = 0; row < rowCounts.length; row++) {
-    const rowY1 = yMin + Math.round(usableDepth * row / rowCounts.length);
-    const rowY2 = yMin + Math.round(usableDepth * (row + 1) / rowCounts.length);
+    const columnWidths = allocateWeightedSizes(
+      usableWidth,
+      rowRooms[row].map(room => room.preferredWidth ?? room.minimumWidth),
+      rowRooms[row].map(room => room.minimumWidth + wallThicknessCm),
+    );
+    let rowX = xMin;
     for (let column = 0; column < rowCounts[row]; column++) {
-      const x1 = xMin + Math.round(usableWidth * column / rowCounts[row]);
-      const x2 = xMin + Math.round(usableWidth * (column + 1) / rowCounts[row]);
       const room = cellRooms[roomIndex];
-      cells.push({ room, rect: { x: x1, y: rowY1, width: x2 - x1, depth: rowY2 - rowY1 } });
+      cells.push({ room, rect: { x: rowX, y: rowY, width: columnWidths[column], depth: rowHeights[row] } });
+      rowX += columnWidths[column];
       roomIndex++;
     }
+    rowY += rowHeights[row];
   }
   return cells;
 }
@@ -412,9 +530,13 @@ function overlapsOpening(wall: LayoutWall, position: number, widthCm: number, op
 function buildCandidate(
   brief: DesignRequirements, rooms: RoomSeed[], cells: Cell[], options: Required<Omit<GenerationOptions, 'signal'>>, strategy: LayoutStrategy,
   entranceSide: CardinalSide, explored: number, elapsedMs: number,
-  plot: { widthCm: number; depthCm: number; source: 'user' | 'assumption' },
+  plot: {
+    widthCm: number; depthCm: number; source: 'user' | 'assumption';
+    envelopeWidthCm: number; envelopeDepthCm: number;
+    interpretation: LayoutCandidate['plotConstraints']['interpretation'];
+  },
 ): LayoutCandidate {
-  const { widthCm, depthCm } = plot;
+  const { widthCm, depthCm, envelopeWidthCm, envelopeDepthCm } = plot;
   const thickness = options.wallThicknessCm;
   const segments = buildBoundarySegments(cells);
   const walls: LayoutWall[] = segments.map((segment, index) => {
@@ -469,9 +591,9 @@ function buildCandidate(
 
   const entranceWall = walls.find(wall => wall.exterior && wall.roomIds.includes(entryRoom.id)
     && (entranceSide === 'north' ? Math.abs(wall.start.y - Math.ceil(thickness / 2)) < EPSILON && Math.abs(wall.end.y - Math.ceil(thickness / 2)) < EPSILON
-      : entranceSide === 'south' ? Math.abs(wall.start.y - (depthCm - Math.ceil(thickness / 2))) < EPSILON && Math.abs(wall.end.y - (depthCm - Math.ceil(thickness / 2))) < EPSILON
+      : entranceSide === 'south' ? Math.abs(wall.start.y - (envelopeDepthCm - Math.ceil(thickness / 2))) < EPSILON && Math.abs(wall.end.y - (envelopeDepthCm - Math.ceil(thickness / 2))) < EPSILON
         : entranceSide === 'west' ? Math.abs(wall.start.x - Math.ceil(thickness / 2)) < EPSILON && Math.abs(wall.end.x - Math.ceil(thickness / 2)) < EPSILON
-          : Math.abs(wall.start.x - (widthCm - Math.ceil(thickness / 2))) < EPSILON && Math.abs(wall.end.x - (widthCm - Math.ceil(thickness / 2))) < EPSILON));
+          : Math.abs(wall.start.x - (envelopeWidthCm - Math.ceil(thickness / 2))) < EPSILON && Math.abs(wall.end.x - (envelopeWidthCm - Math.ceil(thickness / 2))) < EPSILON));
   if (!entranceWall) throw new LayoutGenerationError('The selected entry cell does not touch the requested exterior side.');
   const exteriorWidth = Math.min(MIN_EXTERIOR_DOOR_CM, Math.floor(Math.hypot(entranceWall.end.x - entranceWall.start.x, entranceWall.end.y - entranceWall.start.y) - 2 * OPENING_END_CLEARANCE_CM));
   if (exteriorWidth < MIN_EXTERIOR_DOOR_CM) throw new LayoutGenerationError('The exterior wall is too short for an entrance door.');
@@ -511,12 +633,14 @@ function buildCandidate(
   const candidate: LayoutCandidate = {
     version: 2, id, projectId: options.projectId, floorId: options.floorId, baseRevision: options.baseRevision,
     coordinateUnits: 'cm', origin: { x: 0, y: 0 },
-    buildingEnvelope: [{ x: 0, y: 0 }, { x: widthCm, y: 0 }, { x: widthCm, y: depthCm }, { x: 0, y: depthCm }],
-    plotConstraints: { widthCm, depthCm, source: plot.source, interpretation: 'rectangular-plot-used-as-building-envelope', setbacksCm: 0 },
+    buildingEnvelope: [{ x: 0, y: 0 }, { x: envelopeWidthCm, y: 0 }, { x: envelopeWidthCm, y: envelopeDepthCm }, { x: 0, y: envelopeDepthCm }],
+    plotConstraints: { widthCm, depthCm, source: plot.source, interpretation: plot.interpretation, setbacksCm: 0 },
     entranceRoomId: entryRoom.id, entranceSide, strategy, seed: options.seed,
     rooms: candidateRooms, walls, openings, circulation, requiredAdjacency: adjacency,
     assumptions: [
-      'The supplied rectangular plot dimensions are treated as the full usable building envelope; setbacks and easements are unknown and not deducted.',
+      plot.interpretation === 'rectangular-plot-used-as-building-envelope'
+        ? 'The supplied rectangular plot dimensions are treated as the full usable building envelope; setbacks and easements are unknown and not deducted.'
+        : 'The building footprint is sized to the room programme (with wall/circulation allowance) and capped by the supplied rectangular plot, placed at the plot origin; setbacks and easements are unknown and not deducted.',
       `Interior clear dimensions subtract ${thickness} cm total for wall half-thicknesses at opposing boundaries.`,
       'Default room minimums are configurable design heuristics, not legal requirements or local building code.',
       'A dedicated enclosed entry/circulation space is added so the exterior entrance has an explicit interior destination.',
@@ -558,7 +682,13 @@ function candidateMeetsRoomMinimums(candidate: LayoutCandidate): boolean {
 
 /** Strategy objective over valid row partitions only; no hard check is traded for a score. */
 function strategyFitness(candidate: LayoutCandidate, strategy: LayoutStrategy, softObjectives?: Partial<SoftObjectiveWeights>): number {
-  const envelopeM2 = candidate.plotConstraints.widthCm * candidate.plotConstraints.depthCm / 10_000;
+  const envelopeWidthCm = candidate.buildingEnvelope.length
+    ? Math.max(...candidate.buildingEnvelope.map(point => point.x)) - Math.min(...candidate.buildingEnvelope.map(point => point.x))
+    : candidate.plotConstraints.widthCm;
+  const envelopeDepthCm = candidate.buildingEnvelope.length
+    ? Math.max(...candidate.buildingEnvelope.map(point => point.y)) - Math.min(...candidate.buildingEnvelope.map(point => point.y))
+    : candidate.plotConstraints.depthCm;
+  const envelopeM2 = envelopeWidthCm * envelopeDepthCm / 10_000;
   const usableM2 = candidate.rooms.filter(room => room.zone !== 'circulation').reduce((sum, room) => sum + room.clear.areaM2, 0);
   const circulationM2 = candidate.rooms.filter(room => room.zone === 'circulation').reduce((sum, room) => sum + room.clear.areaM2, 0);
   const preferenceScores = candidate.rooms.filter(room => room.preferred.areaM2 !== null).map(room => {
@@ -637,6 +767,7 @@ export async function generateLayoutCandidates(
   if (unsupportedHard.length) return result('infeasible', [], unsupportedHard.map(text => `This solver cannot prove the stated hard constraint yet: “${text}”. Clarify or remove it before generation.`), [], 0);
 
   const entranceSide = correction.entranceSide ?? planSide(preferredEntrance(brief), brief.aiUnderstanding?.northOrientationDegrees?.value ?? null);
+  const envelope = programmeEnvelope({ widthCm: plot.widthCm!, depthCm: plot.depthCm! }, seeded.rooms);
   const allPatterns = rowPatterns(seeded.rooms.length, Math.min(6, seeded.rooms.length));
   const strategies: LayoutStrategy[] = correction.strategy ? [correction.strategy] : ['balanced', 'compact', 'privacy'];
   const candidates: LayoutCandidate[] = [];
@@ -661,7 +792,7 @@ export async function generateLayoutCandidates(
       if (options.signal?.aborted) return result('cancelled', [], [], ['Generation cancelled. No candidate has been applied.'], explored);
       if (Date.now() - started >= timeoutMs) { diagnostics.push(`Solver time limit of ${timeoutMs} ms reached after exploring ${explored} layouts.`); break; }
       if (pattern.reduce((sum, item) => sum + item, 0) !== seeded.rooms.length) continue;
-      const cells = rectanglesForRows(order, pattern, plot.widthCm, plot.depthCm, wallThicknessCm, entranceSide);
+      const cells = rectanglesForRows(order, pattern, envelope.widthCm, envelope.depthCm, wallThicknessCm, entranceSide);
       explored++;
       // Yield between bounded partition checks so the UI remains responsive to cancellation.
       await new Promise<void>(resolve => setTimeout(resolve, 0));
@@ -684,7 +815,7 @@ export async function generateLayoutCandidates(
       }
       try {
         const elapsedMs = Date.now() - started;
-        const candidate = buildCandidate(brief, seeded.rooms, cells, normalizedOptions, strategy, entranceSide, explored, elapsedMs, { ...plot, widthCm: plot.widthCm, depthCm: plot.depthCm });
+        const candidate = buildCandidate(brief, seeded.rooms, cells, normalizedOptions, strategy, entranceSide, explored, elapsedMs, { ...plot, widthCm: plot.widthCm, depthCm: plot.depthCm, envelopeWidthCm: envelope.widthCm, envelopeDepthCm: envelope.depthCm, interpretation: envelope.interpretation });
         if (!candidateMeetsRoomMinimums(candidate)) continue;
         const quality = validateLayoutQuality(candidate);
         if (quality.errors.length) {
@@ -718,19 +849,36 @@ export async function generateLayoutCandidates(
   return result('feasible', candidates, [], [...new Set(diagnostics)].slice(0, 8), explored);
 }
 
+/** Building-envelope size from the envelope points (falls back to plot dims for malformed/legacy shapes). */
+export function candidateEnvelopeSize(candidate: Pick<LayoutCandidate, 'buildingEnvelope' | 'plotConstraints'>): { widthCm: number; depthCm: number } {
+  const points = (candidate.buildingEnvelope ?? []).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
+  if (points.length) {
+    const widthCm = Math.max(...points.map(point => point.x)) - Math.min(...points.map(point => point.x));
+    const depthCm = Math.max(...points.map(point => point.y)) - Math.min(...points.map(point => point.y));
+    if (widthCm > 0 && depthCm > 0) return { widthCm, depthCm };
+  }
+  return { widthCm: candidate.plotConstraints.widthCm, depthCm: candidate.plotConstraints.depthCm };
+}
+
 export function validateLayoutCandidate(candidate: LayoutCandidate): void {
   const fail = (message: string): never => { throw new LayoutGenerationError(message); };
   if (!candidate || candidate.version !== 2 || candidate.coordinateUnits !== 'cm' || candidate.generationStatus !== 'feasible') fail('Candidate version, units, or generation status is invalid.');
   if (!candidate.projectId || !candidate.floorId || !candidate.baseRevision || !candidate.id) fail('Candidate is missing its project, floor, revision, or identity.');
-  if (!Number.isSafeInteger(candidate.plotConstraints.widthCm) || !Number.isSafeInteger(candidate.plotConstraints.depthCm) || candidate.plotConstraints.widthCm <= 0 || candidate.plotConstraints.depthCm <= 0) fail('Candidate envelope dimensions must be positive integer centimetres.');
-  if (candidate.plotConstraints.widthCm > MAX_ENVELOPE_DIMENSION_CM || candidate.plotConstraints.depthCm > MAX_ENVELOPE_DIMENSION_CM) fail(`Candidate envelope exceeds the ${MAX_ENVELOPE_DIMENSION_CM} cm (60 m) maximum for this single-floor residential generator.`);
+  if (!Number.isSafeInteger(candidate.plotConstraints.widthCm) || !Number.isSafeInteger(candidate.plotConstraints.depthCm) || candidate.plotConstraints.widthCm <= 0 || candidate.plotConstraints.depthCm <= 0) fail('Candidate plot dimensions must be positive integer centimetres.');
+  if (candidate.plotConstraints.widthCm > MAX_ENVELOPE_DIMENSION_CM || candidate.plotConstraints.depthCm > MAX_ENVELOPE_DIMENSION_CM) fail(`Candidate plot exceeds the ${MAX_ENVELOPE_DIMENSION_CM} cm (60 m) maximum for this single-floor residential generator.`);
   if (candidate.rooms.length < 2 || candidate.rooms.length > MAX_ROOM_COUNT) fail(`Candidate must contain between 2 and ${MAX_ROOM_COUNT} spaces.`);
+  if (candidate.plotConstraints.interpretation !== 'rectangular-plot-used-as-building-envelope' && candidate.plotConstraints.interpretation !== 'footprint-sized-to-programme-capped-by-plot') fail('Candidate plot interpretation is unsupported.');
   const [p0, p1, p2, p3] = candidate.buildingEnvelope;
-  if (!p0 || !p1 || !p2 || !p3 || p0.x !== 0 || p0.y !== 0 || p1.x !== candidate.plotConstraints.widthCm || p1.y !== 0 || p2.x !== p1.x || p2.y !== candidate.plotConstraints.depthCm || p3.x !== 0 || p3.y !== p2.y) fail('Candidate building envelope must be a plot-sized axis-aligned rectangle at the declared origin.');
+  if (!p0 || !p1 || !p2 || !p3 || p0.x !== 0 || p0.y !== 0 || p1.y !== 0 || p2.x !== p1.x || p3.x !== 0 || p3.y !== p2.y) fail('Candidate building envelope must be an axis-aligned rectangle at the declared origin.');
+  const envelopeWidthCm = p1.x - p0.x;
+  const envelopeDepthCm = p2.y - p1.y;
+  if (!Number.isSafeInteger(envelopeWidthCm) || !Number.isSafeInteger(envelopeDepthCm) || envelopeWidthCm <= 0 || envelopeDepthCm <= 0) fail('Candidate building envelope dimensions must be positive integer centimetres.');
+  if (envelopeWidthCm > candidate.plotConstraints.widthCm || envelopeDepthCm > candidate.plotConstraints.depthCm) fail('Candidate building envelope exceeds the plot dimensions in plotConstraints.');
+  if (envelopeWidthCm > MAX_ENVELOPE_DIMENSION_CM || envelopeDepthCm > MAX_ENVELOPE_DIMENSION_CM) fail(`Candidate building envelope exceeds the ${MAX_ENVELOPE_DIMENSION_CM} cm (60 m) maximum for this single-floor residential generator.`);
   const roomsById = new Map<string, LayoutRoom>();
   for (const room of candidate.rooms) {
     if (!room.id || roomsById.has(room.id) || !Number.isSafeInteger(room.rect.x) || !Number.isSafeInteger(room.rect.y) || !Number.isSafeInteger(room.rect.width) || !Number.isSafeInteger(room.rect.depth) || room.rect.width <= 0 || room.rect.depth <= 0) fail(`Room ${room.name || '(unnamed)'} has an invalid or duplicate identity/dimension.`);
-    if (room.rect.x < 0 || room.rect.y < 0 || room.rect.x + room.rect.width > candidate.plotConstraints.widthCm || room.rect.y + room.rect.depth > candidate.plotConstraints.depthCm) fail(`Room "${room.name}" exceeds the building envelope.`);
+    if (room.rect.x < 0 || room.rect.y < 0 || room.rect.x + room.rect.width > envelopeWidthCm || room.rect.y + room.rect.depth > envelopeDepthCm) fail(`Room "${room.name}" exceeds the building envelope.`);
     // Occupied-room caps only; circulation cells are exempt (matching layoutQuality and
     // quality_control.md), while the envelope cap above still applies to the whole plan.
     if (room.role !== 'circulation') {

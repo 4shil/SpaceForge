@@ -1817,7 +1817,7 @@ export const en = {
   "spaceforge.generation.intro": "Create editable native geometry from this project's saved requirements.",
   "spaceforge.generation.requirements": "Requirements review",
   "spaceforge.generation.noPrompt": "Structured room requirements",
-  "spaceforge.generation.envelopeAssumption": "The plot is treated as a rectangular buildable envelope with no setbacks. Review this assumption before applying.",
+  "spaceforge.generation.envelopeAssumption": "The building footprint is sized from the room programme and capped by the rectangular plot, with no setbacks assumed. Review this assumption before applying.",
   "spaceforge.generation.wallThickness": "Wall thickness (cm)",
   "spaceforge.generation.blankFloorOnly": "Generation can only be accepted on an empty active floor. Existing geometry is preserved.",
   "spaceforge.generation.deterministicNotice": "Deterministic requirements-based solver. It works without an AI provider; no design is claimed to be construction-certified.",

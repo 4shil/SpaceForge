@@ -310,3 +310,72 @@ describe('geometry unit and plausibility regressions', () => {
     }))).not.toThrow();
   });
 });
+
+describe('programme-weighted subdivision and preferred defaults', () => {
+  it('sizes the footprint to the programme on a 15 x 20 m plot instead of equal cells', async () => {
+    const result = await generate(projectWithBrief(brief({
+      plot: { width: 15, depth: 20, unit: 'm' }, bedrooms: 2, bathrooms: 1, kitchen: true, livingRoom: true, diningRoom: false,
+    })));
+    expect(result.status).toBe('feasible');
+    const candidate = result.candidates[0];
+    // Footprint is sized to the programme and capped by (smaller than) the plot; plot dims remain on plotConstraints.
+    expect(candidate.plotConstraints.widthCm).toBe(1500);
+    expect(candidate.plotConstraints.depthCm).toBe(2000);
+    expect(candidate.plotConstraints.interpretation).toBe('footprint-sized-to-programme-capped-by-plot');
+    const envelopeWidthCm = candidate.buildingEnvelope[2].x;
+    const envelopeDepthCm = candidate.buildingEnvelope[2].y;
+    expect(envelopeWidthCm).toBeLessThan(candidate.plotConstraints.widthCm);
+    expect(envelopeDepthCm).toBeLessThan(candidate.plotConstraints.depthCm);
+    expect(envelopeWidthCm * envelopeDepthCm).toBeLessThan(candidate.plotConstraints.widthCm * candidate.plotConstraints.depthCm);
+    for (const room of candidate.rooms) {
+      expect(room.rect.x + room.rect.width).toBeLessThanOrEqual(envelopeWidthCm);
+      expect(room.rect.y + room.rect.depth).toBeLessThanOrEqual(envelopeDepthCm);
+    }
+    const areaOf = (name: string) => candidate.rooms.find(room => room.name === name)!.clear.areaM2;
+    const bathroom = areaOf('Bathroom 1');
+    const bedroom1 = areaOf('Bedroom 1');
+    const bedroom2 = areaOf('Bedroom 2');
+    expect(bathroom).toBeLessThan(bedroom1);
+    expect(bathroom).toBeLessThan(bedroom2);
+    expect(bathroom).toBeLessThan(areaOf('Kitchen'));
+    expect(bathroom).toBeLessThan(20);
+    expect(areaOf('Living room')).toBeGreaterThanOrEqual(bedroom1);
+    expect(areaOf('Living room')).toBeGreaterThanOrEqual(bedroom2);
+  });
+
+  it('keeps the envelope equal to the plot on a tight plot', async () => {
+    const result = await generate(projectWithBrief(brief({
+      plot: { width: 8, depth: 9, unit: 'm' }, bedrooms: 2, bathrooms: 1, kitchen: true, livingRoom: true, diningRoom: false,
+    })));
+    expect(result.status).toBe('feasible');
+    const candidate = result.candidates[0];
+    expect(candidate.buildingEnvelope).toEqual([{ x: 0, y: 0 }, { x: 800, y: 0 }, { x: 800, y: 900 }, { x: 0, y: 900 }]);
+    expect(candidate.plotConstraints.interpretation).toBe('rectangular-plot-used-as-building-envelope');
+  });
+
+  it('validator accepts an envelope smaller than the plot and rejects one beyond it', async () => {
+    const candidate = (await generate(projectWithBrief())).candidates[0];
+    expect(candidate.buildingEnvelope[2].x).toBeLessThan(candidate.plotConstraints.widthCm);
+    expect(candidate.buildingEnvelope[2].y).toBeLessThan(candidate.plotConstraints.depthCm);
+    expect(() => validateLayoutCandidate(candidate)).not.toThrow();
+    const largerPlot = structuredClone(candidate);
+    largerPlot.plotConstraints.widthCm += 500;
+    largerPlot.plotConstraints.depthCm += 500;
+    expect(() => validateLayoutCandidate(largerPlot)).not.toThrow();
+    const beyondPlot = structuredClone(candidate);
+    beyondPlot.buildingEnvelope[1].x = beyondPlot.plotConstraints.widthCm + 100;
+    beyondPlot.buildingEnvelope[2].x = beyondPlot.plotConstraints.widthCm + 100;
+    expect(() => validateLayoutCandidate(beyondPlot)).toThrow(/exceeds the plot/);
+  });
+
+  it('supplies role preferred defaults when the brief has no room sizes', async () => {
+    const result = await generate(projectWithBrief());
+    expect(result.status).toBe('feasible');
+    const preferredOf = (name: string) => result.candidates[0].rooms.find(room => room.name === name)!.preferred;
+    expect(preferredOf('Bedroom 1')).toEqual({ width: 330, depth: 360, areaM2: 11.9 });
+    expect(preferredOf('Bathroom 1')).toEqual({ width: 170, depth: 220, areaM2: 3.7 });
+    expect(preferredOf('Kitchen')).toEqual({ width: 300, depth: 350, areaM2: 10.5 });
+    expect(preferredOf('Living room')).toEqual({ width: 420, depth: 480, areaM2: 18 });
+    expect(preferredOf('Entry / circulation')).toEqual({ width: 120, depth: 200, areaM2: 2.4 });
+  });
+});

@@ -6,7 +6,7 @@
  * rasterized to PNG for the vision provider. No live project state is read or
  * mutated.
  */
-import type { LayoutCandidate } from '$lib/models/layoutCandidate';
+import { candidateEnvelopeSize, type LayoutCandidate } from '$lib/models/layoutCandidate';
 
 export interface CandidatePreviewOptions {
   highlightRoomIds?: string[];
@@ -19,8 +19,9 @@ const metres = (cm: number) => `${(cm / 100).toFixed(2)} m`;
 
 /** Deterministic, labelled schematic of the candidate's actual geometry. */
 export function candidatePreviewSvg(candidate: LayoutCandidate, options: CandidatePreviewOptions = {}): string {
-  const width = candidate.plotConstraints.widthCm;
-  const depth = candidate.plotConstraints.depthCm;
+  const envelopeSize = candidateEnvelopeSize(candidate);
+  const width = envelopeSize.widthCm;
+  const depth = envelopeSize.depthCm;
   const header = Math.max(90, Math.round(Math.min(width, depth) * 0.11));
   const margin = Math.max(30, Math.round(Math.min(width, depth) * 0.03));
   const viewWidth = width + margin * 2;
