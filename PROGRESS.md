@@ -254,3 +254,22 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   host still returns HTTP 200 with the legacy `open3dFloorplan` title; Firebase rollout is unverified.
 - [ ] Live provider vision validation: not run. No provider credentials or spending authorization
   were available in this environment.
+
+## Architectural intelligence enhancement (feat/architectural-intelligence)
+
+- [x] Root cause of ~99.84 m strip rooms confirmed: a 10,000 cm envelope equal-subdivided by the
+  row-grid generator (9984 cm cells after wall thickness), minimum-only validation, a dormant
+  cm-to-m label swap in `effectiveBrief`, unit-blind requirement ranges, and silent 100 m clamps.
+- [x] New `architecture_knowledge/` runtime modules (11 Markdown files) loaded server-side by
+  `src/lib/server/ai/knowledge.ts` (deterministic keyword/topic selection, 6,000-char cap, no
+  extra API calls) into the chat system prompt, `get_architectural_guidelines`, and the vision
+  extraction prompt. Provider, schemas and UI unchanged.
+- [x] Geometry fixes: cm brief normalization, unit-aware ranges, 60 m envelope / 15 m / 60 m2
+  occupied-room plausibility ceilings, plus `layoutQuality.ts` validator (aspect, strips,
+  overlaps, containment) wired into generation and scanned-candidate acceptance.
+- [x] Verification (Node 26, this machine): `npm run check` 0 errors; `npm test` 2,199 tests /
+  230 files passed; production build passed; browser generation spec 1/1. Knowledge strings
+  verified present in the built server bundle only.
+- [ ] Live provider generation tests (5 planned): not run. No provider credentials exist in this
+  environment (keys are server-session only by design); 0 live API calls consumed. Live behaviour
+  of the new prompts remains unverified until a provider is configured in the UI.
