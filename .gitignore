@@ -29,3 +29,8 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Python ML venv, cache & generated training data
+services/floorplan-ml/.venv/
+services/floorplan-ml/__pycache__/
+services/floorplan-ml/data/

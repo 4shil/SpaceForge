@@ -10,7 +10,7 @@ obsolete divergent work; do not merge it wholesale.
 
 Phase 5 PR #10 is merged with commit `bfe0395e183aff5037d77ba9b6467427e1c28c3d`. Its required PR
 checks and post-merge main checks passed 28/28. The public host still returned the legacy
-`open3dFloorplan` title afterward; Firebase rollout is unverified. See `PHASE_5_REPORT.md`.
+`open3dFloorplan` title afterward; Firebase rollout is unverified. See `docs/reports/PHASE_5_REPORT.md`.
 
 Geometry mutations belong in `src/lib/stores/project.ts`, using candidate copies, complete
 validation and a store-owned one-step transaction. Candidate generation and native conversion are in
@@ -28,7 +28,7 @@ entry and door-connected circulation paths, sends them through the server-held p
 validates critique references and evidence against the candidate, and runs bounded corrections
 through the existing solver and hard validator. Preference-only score changes are disallowed. Live
 project revisions are checked before and after inspection and again at acceptance. The deterministic
-9-case benchmark accepted no corrections; no live provider call was made. See `PHASE_5_REPORT.md`.
+9-case benchmark accepted no corrections; no live provider call was made. See `docs/reports/PHASE_5_REPORT.md`.
 
 The local environment runs Node 26.13.1 although `.nvmrc` specifies Node 24. No provider credentials
 or spending budget were available. Merging a reviewed PR may trigger public Firebase App Hosting;

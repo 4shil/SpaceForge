@@ -186,6 +186,13 @@
 
   onMount(() => {
     void initializeEditor();
+    try {
+      if (sessionStorage.getItem('spaceforge:pendingAiScan') || sessionStorage.getItem('spaceforge:pendingAiGenerate')) {
+        showSpaceForgePanel = true;
+      }
+    } catch {
+      // Ignore sessionStorage errors
+    }
     // Local agent bridge (dev server only): agents read and edit this project; see docs/agent-bridge.md.
     const stopAgentBridge = startAgentBridge();
     // Imports can replace the active project from either sidebar or toolbar.
@@ -235,7 +242,7 @@
 <svelte:window on:keydown={onEditorKeydown} />
 
 {#if ready}
-  <div class="h-screen flex flex-col overflow-hidden">
+  <div class="sf-editor-theme h-screen flex flex-col overflow-hidden">
     <TopBar onToggleLayers={() => showLayers = !showLayers} layersOpen={showLayers} onToggleHistory={toggleHistory} historyOpen={showUndoHistory}
       onToggleAssistant={() => showSpaceForgePanel = !showSpaceForgePanel} assistantOpen={showSpaceForgePanel} />
     <!-- Keep canvas/viewer controls beneath toolbar menus and project dialogs. -->

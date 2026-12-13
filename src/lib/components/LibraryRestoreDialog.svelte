@@ -68,58 +68,60 @@
 <dialog use:modalDialog aria-labelledby="library-restore-title" aria-describedby="library-restore-description"
   oncancel={(event) => { if (restoring) event.preventDefault(); else onclose(); }}
   onclose={(event) => reconcileNativeClose(event, restoring, onclose)}
-  class="m-auto w-[36rem] max-w-[calc(100vw-2rem)] max-h-[85vh] rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-black/50">
-  <div class="flex max-h-[85vh] flex-col text-gray-800">
-    <div class="flex items-start justify-between gap-4 border-b border-gray-100 px-5 py-4">
+  class="m-auto w-[36rem] max-w-[calc(100vw-2rem)] max-h-[85vh] border border-[#141414]/25 bg-[#F7F6E6] p-0 shadow-2xl backdrop:bg-[#141414]/45">
+  <div class="flex max-h-[85vh] flex-col text-[#141414]">
+    <div class="flex items-start justify-between gap-4 border-b border-[#141414]/15 px-6 py-5">
       <div>
-        <h2 id="library-restore-title" class="text-lg font-semibold">{$t('restore.title')}</h2>
-        <p id="library-restore-description" class="mt-1 text-sm text-gray-500">{$t('restore.help')}</p>
+        <h2 id="library-restore-title" class="text-lg font-black uppercase tracking-tight">{$t('restore.title')}</h2>
+        <p id="library-restore-description" class="mt-1 text-sm text-[#4A4A44]">{$t('restore.help')}</p>
       </div>
-      <button aria-label={$t('restore.close')} onclick={onclose} disabled={restoring} class="rounded px-2 py-1 text-gray-500 hover:bg-gray-100 disabled:opacity-40">✕</button>
+      <button aria-label={$t('restore.close')} onclick={onclose} disabled={restoring} class="flex h-9 w-9 items-center justify-center rounded-full text-[#141414]/70 hover:bg-[#141414]/5 hover:text-[#141414] disabled:opacity-40">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg>
+      </button>
     </div>
 
-    <div class="space-y-4 overflow-y-auto px-5 py-4">
+    <div class="space-y-4 overflow-y-auto px-6 py-5">
       {#if result}
-        <div role="status" class="rounded-lg bg-green-50 p-4 text-sm text-green-900">
-          <p class="font-semibold">{result.projects.length ? $t(result.projects.length === 1 ? 'restore.savedOne' : 'restore.savedMany', { count: result.projects.length }) : $t('restore.saved')}</p>
+        <div role="status" class="border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <p class="font-bold">{result.projects.length ? $t(result.projects.length === 1 ? 'restore.savedOne' : 'restore.savedMany', { count: result.projects.length }) : $t('restore.saved')}</p>
           {#if result.recoveryArchives}<p class="mt-1">{$t('restore.archiveHelp')}</p>{/if}
           {#if result.projects.length}<p class="mt-1">{$t('restore.openHelp')}</p>{/if}
         </div>
       {:else}
         <input type="file" accept=".json,application/json" class="hidden" bind:this={input} onchange={selectFile} disabled={restoring} />
         <div class="flex flex-wrap items-center gap-3">
-          <button onclick={() => input?.click()} disabled={restoring} class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-40">{$t('restore.choose')}</button>
-          <p class="min-w-0 break-all text-sm text-gray-500">{filename || $t('restore.fileHint')}</p>
+          <button onclick={() => input?.click()} disabled={restoring} class="rounded-full border border-[#141414]/30 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141414] disabled:opacity-40">{$t('restore.choose')}</button>
+          <p class="min-w-0 break-all text-sm text-[#4A4A44]">{filename || $t('restore.fileHint')}</p>
         </div>
-        {#if reading}<p role="status" class="text-sm text-gray-500">{$t('restore.reading')}</p>{/if}
+        {#if reading}<p role="status" class="text-sm text-[#4A4A44]">{$t('restore.reading')}</p>{/if}
         {#if preview}
-          <p class="text-sm font-semibold">{$t(preview.projectCount === 1 ? 'restore.readyOne' : 'restore.readyMany', { count: preview.projectCount })}</p>
+          <p class="text-sm font-bold">{$t(preview.projectCount === 1 ? 'restore.readyOne' : 'restore.readyMany', { count: preview.projectCount })}</p>
           {#if preview.warnings.length}
-            <div class="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <div class="space-y-1 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               {#each preview.warnings as warning}<p>{projectServiceMessage(warning, $locale)}</p>{/each}
             </div>
           {/if}
           <ul class="space-y-2" aria-label={$t('restore.projects')}>
             {#each preview.entries as entry}
-              <li class="rounded-lg border border-gray-200 px-3 py-2">
-                <p class="break-words text-sm font-semibold">{entry.name}</p>
-                <p class="mt-0.5 text-xs text-gray-500">{entry.restorable ? $t(entry.versions === 1 ? 'restore.versionOne' : 'restore.versionMany', { count: entry.versions }) : $t('restore.recoveryOnly')}</p>
+              <li class="border border-[#141414]/20 bg-[#FBF9ED] px-3 py-2">
+                <p class="break-words text-sm font-bold">{entry.name}</p>
+                <p class="mt-0.5 text-xs text-[#4A4A44]">{entry.restorable ? $t(entry.versions === 1 ? 'restore.versionOne' : 'restore.versionMany', { count: entry.versions }) : $t('restore.recoveryOnly')}</p>
                 {#each entry.warnings as warning}<p class="mt-1 break-words text-xs text-amber-800">{projectServiceMessage(warning, $locale)}</p>{/each}
               </li>
             {/each}
           </ul>
-          {#if !preview.entries.length && !preview.recoveryArchives}<p class="text-sm text-gray-500">{$t('restore.empty')}</p>{/if}
+          {#if !preview.entries.length && !preview.recoveryArchives}<p class="text-sm text-[#4A4A44]">{$t('restore.empty')}</p>{/if}
         {/if}
       {/if}
-      {#if error}<p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-900">{projectServiceMessage(error, $locale)}</p>{/if}
-      {#if source !== null}<button onclick={downloadSource} class="text-sm font-semibold text-blue-600 underline">{$t('restore.original')}</button>{/if}
+      {#if error}<p role="alert" class="border border-red-300 bg-red-50 p-3 text-sm text-red-900">{projectServiceMessage(error, $locale)}</p>{/if}
+      {#if source !== null}<button onclick={downloadSource} class="text-xs font-bold uppercase tracking-wider text-[#2557E8] underline underline-offset-4">{$t('restore.original')}</button>{/if}
     </div>
 
-    <div class="flex flex-wrap justify-end gap-3 border-t border-gray-100 px-5 py-4">
-      <button onclick={onclose} disabled={restoring} class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-40">{result ? $t('transfer.done') : $t('transfer.cancel')}</button>
+    <div class="flex flex-wrap justify-end gap-3 border-t border-[#141414]/15 px-6 py-4">
+      <button onclick={onclose} disabled={restoring} class="rounded-full border border-[#141414]/25 px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141414] disabled:opacity-40">{result ? $t('transfer.done') : $t('transfer.cancel')}</button>
       {#if !result}
         <button onclick={restore} disabled={reading || restoring || !preview || (!preview.projectCount && !preview.recoveryArchives)}
-          class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40">
+          class="rounded-full bg-[#2557E8] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-white disabled:opacity-40">
           {restoring ? $t('restore.busy') : preview && !preview.projectCount && preview.recoveryArchives ? $t('restore.keep') : $t('restore.confirm')}
         </button>
       {/if}

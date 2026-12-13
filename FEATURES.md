@@ -64,5 +64,5 @@ as generally released browser features.
 
 These are work areas, not assertions that every associated interaction is broken.
 [NEXT](NEXT.md) remains the authoritative backlog. The old
-[comparison review](COMPARISON_REVIEW.md) is historical and must not be used as a
+[comparison review](docs/reports/COMPARISON_REVIEW.md) is historical and must not be used as a
 current release checklist.

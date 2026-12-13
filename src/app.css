@@ -173,6 +173,41 @@ dialog.modal-overlay {
 }
 dialog.modal-overlay::backdrop { background: transparent; }
 
+/* ── SpaceForge editorial editor theme (light mode) ────────────── */
+html:not(.dark) .sf-editor-theme {
+  color: #141414;
+  background-color: #F7F6E6;
+}
+html:not(.dark) .sf-editor-theme > div:first-child {
+  background-image: none !important;
+  background-color: #141414 !important;
+  color: #F7F6E6 !important;
+  border-bottom: 1px solid rgba(247, 246, 230, 0.14);
+}
+html:not(.dark) .sf-editor-theme .bg-slate-700 { background-color: #262624 !important; }
+html:not(.dark) .sf-editor-theme .bg-white { background-color: #F7F6E6 !important; }
+html:not(.dark) .sf-editor-theme .bg-white\/80 { background-color: rgba(247, 246, 230, 0.92) !important; }
+html:not(.dark) .sf-editor-theme .bg-gray-50,
+html:not(.dark) .sf-editor-theme .bg-slate-50 { background-color: #FBF9ED !important; }
+html:not(.dark) .sf-editor-theme .bg-gray-100,
+html:not(.dark) .sf-editor-theme .bg-slate-100 { background-color: #EFEEDE !important; }
+html:not(.dark) .sf-editor-theme .border-gray-200,
+html:not(.dark) .sf-editor-theme .border-slate-200 { border-color: rgba(20, 20, 20, 0.16) !important; }
+html:not(.dark) .sf-editor-theme .border-gray-300,
+html:not(.dark) .sf-editor-theme .border-slate-300 { border-color: rgba(20, 20, 20, 0.25) !important; }
+html:not(.dark) .sf-editor-theme .border-gray-100 { border-color: rgba(20, 20, 20, 0.1) !important; }
+html:not(.dark) .sf-editor-theme .bg-blue-600,
+html:not(.dark) .sf-editor-theme .bg-indigo-600 { background-color: #2557E8 !important; }
+html:not(.dark) .sf-editor-theme .hover\:bg-blue-700:hover,
+html:not(.dark) .sf-editor-theme .hover\:bg-indigo-700:hover { background-color: #1D46C4 !important; }
+html:not(.dark) .sf-editor-theme .bg-blue-50,
+html:not(.dark) .sf-editor-theme .bg-indigo-50 { background-color: rgba(37, 87, 232, 0.09) !important; }
+html:not(.dark) .sf-editor-theme .border-blue-500,
+html:not(.dark) .sf-editor-theme .border-indigo-500 { border-color: #2557E8 !important; }
+html:not(.dark) .sf-editor-theme .text-blue-600,
+html:not(.dark) .sf-editor-theme .text-indigo-600,
+html:not(.dark) .sf-editor-theme .text-indigo-700 { color: #2557E8 !important; }
+
 /* ── Print styles ─────────────────────────────────────────────── */
 @media print {
   body * { visibility: hidden !important; }
