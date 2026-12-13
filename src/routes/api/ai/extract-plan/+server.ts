@@ -89,8 +89,8 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
   }
 
   const referenceWidthCm = Number(body.referenceWidthCm);
-  if (!Number.isFinite(referenceWidthCm) || referenceWidthCm < 200 || referenceWidthCm > 10_000) {
-    return errorResponse('Reference width must be between 200 cm and 10,000 cm.');
+  if (!Number.isFinite(referenceWidthCm) || referenceWidthCm < 200 || referenceWidthCm > 6_000) {
+    return errorResponse('Reference width must be between 200 cm and 6,000 cm (60 m single-floor plausibility cap).');
   }
 
   const wallThicknessCm = Number(body.wallThicknessCm ?? 15);

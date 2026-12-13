@@ -313,7 +313,11 @@ export async function extractLayoutCandidateWithVision(
     'Convert the floor plan image into compact JSON in centimetres. ' +
     'Return ONLY valid JSON: {"rooms":[{"name":"Living Room","role":"living","xCm":0,"yCm":0,"widthCm":500,"depthCm":400}],"openings":[{"kind":"door","roomIndex":0,"side":"south","widthCm":90}],"notes":["brief note"]}. ' +
     'Roles: living, dining, kitchen, bedroom, bathroom, circulation, additional. ' +
-    'Align shared room edges cleanly so rooms fit inside referenceWidthCm.';
+    'Align shared room edges cleanly so rooms fit inside referenceWidthCm. ' +
+    'Rooms must use realistic residential sizes in cm (e.g. bedroom at least 300x330, living at least 400x450, kitchen at least 300x350, bathroom at least 180x220 unless the image clearly shows smaller). ' +
+    'No occupied-room dimension may exceed 1500 cm (circulation exempt), and do not output equal strips spanning the whole plan; size rooms by function. ' +
+    'Prefer aspect ratios for occupied rooms at most 3:1 (never beyond 4:1 for a long room). ' +
+    'List a door opening for every room in openings (kind:"door", correct roomIndex and side), plus windows where visible.';
 
   const userContent = [
     {

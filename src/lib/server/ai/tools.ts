@@ -9,6 +9,7 @@ import furniture from '../../../../knowledge/furniture_clearance.json';
 import privacy from '../../../../knowledge/privacy_rules.json';
 import ventilation from '../../../../knowledge/ventilation_guidelines.json';
 import lighting from '../../../../knowledge/lighting_guidelines.json';
+import { getKnowledgeForTopics } from './knowledge';
 
 export interface AiTool { name: string; description: string; parameters: Record<string, unknown> }
 const idList = { type: 'array', items: { type: 'string', minLength: 1, maxLength: 100 }, maxItems: 40 };
@@ -60,7 +61,7 @@ export function executeTool(name: string, input: unknown, ctx: ProjectContext): 
     case 'get_constraints': assertKeys(args, []); return { result: ctx.requirements ?? { status: 'missing', message: 'No saved requirements are attached to this project.' } };
     case 'get_exterior_walls': assertKeys(args, []); return { result: { classification: ctx.graph.exteriorClassification, walls: ctx.walls.filter(w => ctx.graph.exteriorWallIds.includes(w.id)) } };
     case 'get_furniture_inventory': assertKeys(args, []); return { result: ctx.furniture };
-    case 'get_architectural_guidelines': { assertKeys(args, ['topics'], ['topics']); const topics = args.topics; if (!Array.isArray(topics) || topics.length > 8 || topics.some(topic => typeof topic !== 'string' || !Object.hasOwn(guidelines, topic))) throw new Error('Choose supported architectural guideline topics.'); return { result: Object.fromEntries(topics.map(topic => [topic, guidelines[topic]])) }; }
+    case 'get_architectural_guidelines': { assertKeys(args, ['topics'], ['topics']); const topics = args.topics; if (!Array.isArray(topics) || topics.length > 8 || topics.some(topic => typeof topic !== 'string' || !Object.hasOwn(guidelines, topic))) throw new Error('Choose supported architectural guideline topics.'); const result: Record<string, unknown> = Object.fromEntries(topics.map(topic => [topic, guidelines[topic as string]])); const markdownGuidance = getKnowledgeForTopics(topics as string[]); if (markdownGuidance) result.markdownGuidance = markdownGuidance; return { result }; }
     case 'submit_requirements': {
       assertKeys(args, ['requirements'], ['requirements']);
       const requirements = (args.requirements as Record<string, unknown>)?.requirements ?? args.requirements;

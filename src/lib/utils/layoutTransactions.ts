@@ -3,6 +3,7 @@ import { currentProject, afterUndoGroup, applyExternalProject } from '$lib/store
 import type { LayoutCandidate } from '$lib/models/layoutCandidate';
 import { convertCandidateToProject, layoutProjectRevision } from '$lib/models/layoutCandidate';
 import type { Door, Wall, Window } from '$lib/models/types';
+import { validateLayoutQuality } from '$lib/models/layoutQuality';
 import { resolveRooms } from '$lib/utils/roomDetection';
 
 export class StaleLayoutCandidateError extends Error {}
@@ -30,6 +31,10 @@ export function validateScannedCandidate(candidate: LayoutCandidate): void {
     if (!wallIds.has(opening.wallId)) {
       throw new Error(`Scanned opening "${opening.id}" references missing wall "${opening.wallId}".`);
     }
+  }
+  const quality = validateLayoutQuality(candidate);
+  if (quality.errors.length) {
+    throw new Error(`Scanned candidate failed layout quality checks: ${quality.errors.map(f => `${f.code}: ${f.message}`).join(' ')}`);
   }
 }
 
