@@ -4206,10 +4206,15 @@
   {#if currentFloor && !hasPlanContent(currentFloor) && !(layerVis.floorBelow && floorBelow && hasPlanContent(floorBelow))}
     {@const [beforeKey, afterKey = ''] = $t('canvasHints.draw').split('{key}')}
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-      <div class="text-center opacity-60">
-        <div class="text-5xl mb-3">🏠</div>
-        <div class="text-sm font-medium text-gray-500">{$t('canvasHints.start')}</div>
-        <div class="text-xs text-gray-400 mt-1">{beforeKey}<span class="font-mono bg-gray-100 px-1 rounded">W</span>{afterKey}</div>
+      <div class="text-center opacity-70">
+        <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center border border-[#141414]/20 bg-[#FBF9ED] text-[#141414]">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M3 10L12 3l9 7v10H3V10z" />
+            <path d="M9 20v-6h6v6" />
+          </svg>
+        </div>
+        <div class="text-sm font-bold text-[#141414]">{$t('canvasHints.start')}</div>
+        <div class="text-xs text-[#4A4A44] mt-1">{beforeKey}<span class="font-mono bg-[#EFEEDE] border border-[#141414]/15 px-1.5 py-0.5">W</span>{afterKey}</div>
       </div>
     </div>
   {/if}
@@ -4250,25 +4255,34 @@
       <span class="text-gray-300">|</span>
     {/if}
     <span>{$t('canvasStatus.zoom', { value: Math.round(zoom * 100) })}</span>
-    <button class="hover:text-gray-700" onclick={() => zoomToFit()} title={$t('canvasZoom.fitHint')}>⊞ {$t('canvasDisplay.fit')}</button>
-    <button class="hover:text-gray-700" onclick={() => showGrid = !showGrid} title={$t('canvasDisplay.gridHint')} aria-pressed={showGrid}>
-      {showGrid ? '▦' : '▢'} {$t('canvasDisplay.grid')}
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => zoomToFit()} title={$t('canvasZoom.fitHint')}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      {$t('canvasDisplay.fit')}
+    </button>
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => showGrid = !showGrid} title={$t('canvasDisplay.gridHint')} aria-pressed={showGrid}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:opacity-40={!showGrid} aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      {$t('canvasDisplay.grid')}
     </button>
     <!-- Snap (S) picks the step snapping rounds to and shows it; the top-bar Snap to Grid turns snapping off, and then this reads "Snap off". -->
-    <button class="hover:text-gray-700" onclick={() => projectSettings.update(s => ({ ...s, snapToGrid: !s.snapToGrid }))} title={snapControl.title} aria-pressed={snapControl.pressed}>
-      <span class:opacity-40={!currentSnapEnabled}>🧲</span> {snapControl.label}
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => projectSettings.update(s => ({ ...s, snapToGrid: !s.snapToGrid }))} title={snapControl.title} aria-pressed={snapControl.pressed}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:opacity-40={!currentSnapEnabled} aria-hidden="true"><path d="M6 15V7a6 6 0 0 1 12 0v8"/><line x1="6" y1="15" x2="6" y2="19"/><line x1="18" y1="15" x2="18" y2="19"/></svg>
+      {snapControl.label}
     </button>
-    <button class="hover:text-gray-700" onclick={() => layerVisibility.update(v => ({ ...v, furniture: !v.furniture }))} title={$t('canvasDisplay.furnitureHint')} aria-pressed={showFurniture}>
-      {showFurniture ? '🪑' : '👻'} {$t('canvasDisplay.furniture')}
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => layerVisibility.update(v => ({ ...v, furniture: !v.furniture }))} title={$t('canvasDisplay.furnitureHint')} aria-pressed={showFurniture}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:opacity-40={!showFurniture} aria-hidden="true"><path d="M5 12V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5"/><path d="M3 12h18v5H3z"/><line x1="6" y1="17" x2="6" y2="20"/><line x1="18" y1="17" x2="18" y2="20"/></svg>
+      {$t('canvasDisplay.furniture')}
     </button>
-    <button class="hover:text-gray-700" onclick={() => showLayerPanel = !showLayerPanel} title={$t('layerVisibility.title')}>
-      🗂 {$t('layers.title')}
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => showLayerPanel = !showLayerPanel} title={$t('layerVisibility.title')}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+      {$t('layers.title')}
     </button>
-    <button class="hover:text-gray-700" onclick={() => showRulers = !showRulers} title={$t('canvasDisplay.rulersHint')} aria-pressed={showRulers}>
-      {showRulers ? '📏' : '📐'} {$t('canvasDisplay.rulers')}
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => showRulers = !showRulers} title={$t('canvasDisplay.rulersHint')} aria-pressed={showRulers}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:opacity-40={!showRulers} aria-hidden="true"><path d="M21 6H3v12h18V6z"/><line x1="7" y1="6" x2="7" y2="10"/><line x1="12" y1="6" x2="12" y2="12"/><line x1="17" y1="6" x2="17" y2="10"/></svg>
+      {$t('canvasDisplay.rulers')}
     </button>
-    <button class="hover:text-gray-700" onclick={() => showMinimap = !showMinimap} title={$t('canvasDisplay.mapHint')} aria-pressed={showMinimap}>
-      {showMinimap ? '🗺' : '🗺'} {$t('canvasDisplay.map')}
+    <button class="inline-flex items-center gap-1 hover:text-gray-700" onclick={() => showMinimap = !showMinimap} title={$t('canvasDisplay.mapHint')} aria-pressed={showMinimap}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:opacity-40={!showMinimap} aria-hidden="true"><polygon points="1 6 8 3 16 6 23 3 23 18 16 21 8 18 1 21 1 6"/><line x1="8" y1="3" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="21"/></svg>
+      {$t('canvasDisplay.map')}
     </button>
   </div>
   <!-- Layer Visibility Panel -->

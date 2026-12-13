@@ -65,7 +65,7 @@ upstream features, data compatibility, attribution and history. Read `HANDOFF.md
 `PROGRESS.md` before continuing after a context reset; read `ARCHITECTURE.md` and
 `GEOMETRY_CONTRACT.md` before changing geometry or project state.
 
-For Phase 2 work, read `AI_ARCHITECTURE.md`, `API_CONFIGURATION.md` and `PHASE_2_REPORT.md` as
+For Phase 2 work, read `AI_ARCHITECTURE.md`, `API_CONFIGURATION.md` and `docs/reports/PHASE_2_REPORT.md` as
 well. After a phase or context reset, use the latest phase report and progress ledger as evidence;
 do not repeat completed audits unless new code changes the finding.
 

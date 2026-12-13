@@ -47,34 +47,39 @@
 <dialog use:modalDialog aria-labelledby="package-title" aria-describedby="package-description"
   oncancel={(event) => { if (importing) event.preventDefault(); else onclose(); }}
   onclose={(event) => reconcileNativeClose(event, importing, onclose)}
-  class="m-auto w-[36rem] max-w-[calc(100vw-2rem)] max-h-[85vh] rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-black/50">
-  <div class="flex max-h-[85vh] flex-col text-gray-800">
-    <div class="border-b border-gray-100 px-5 py-4">
-      <h2 id="package-title" class="text-lg font-semibold">{$t('package.title')}</h2>
-      <p id="package-description" class="mt-1 text-sm text-gray-500">{$t('package.help')}</p>
+  class="m-auto w-[36rem] max-w-[calc(100vw-2rem)] max-h-[85vh] border border-[#141414]/25 bg-[#F7F6E6] p-0 shadow-2xl backdrop:bg-[#141414]/45">
+  <div class="flex max-h-[85vh] flex-col text-[#141414]">
+    <div class="flex items-start justify-between gap-4 border-b border-[#141414]/15 px-6 py-5">
+      <div>
+        <h2 id="package-title" class="text-lg font-black uppercase tracking-tight">{$t('package.title')}</h2>
+        <p id="package-description" class="mt-1 text-sm text-[#4A4A44]">{$t('package.help')}</p>
+      </div>
+      <button aria-label={$t('transfer.cancel')} onclick={onclose} disabled={importing} class="flex h-9 w-9 items-center justify-center rounded-full text-[#141414]/70 hover:bg-[#141414]/5 hover:text-[#141414] disabled:opacity-40">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg>
+      </button>
     </div>
-    <div class="space-y-4 overflow-y-auto px-5 py-4">
+    <div class="space-y-4 overflow-y-auto px-6 py-5">
       {#if complete}
-        <p role="status" class="rounded-lg bg-green-50 p-4 text-sm text-green-900">{$t('package.complete')}</p>
+        <p role="status" class="border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{$t('package.complete')}</p>
       {:else}
         <input type="file" accept=".zip,application/zip" class="hidden" bind:this={input} onchange={choose} disabled={importing} />
-        <button onclick={() => input?.click()} disabled={importing} class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-40">{$t('package.choose')}</button>
-        {#if reading}<p role="status" class="text-sm text-gray-500">{$t('package.reading')}</p>{/if}
+        <button onclick={() => input?.click()} disabled={importing} class="rounded-full border border-[#141414]/30 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141414] disabled:opacity-40">{$t('package.choose')}</button>
+        {#if reading}<p role="status" class="text-sm text-[#4A4A44]">{$t('package.reading')}</p>{/if}
         {#if preview}
-          <div class="rounded-lg border border-gray-200 p-3">
-            <h3 class="break-words font-semibold">{preview.project.name || $t('library.untitled')}</h3>
-            <p class="mt-1 text-sm text-gray-500">{$t('package.summary', { floors: preview.project.floors.length, walls: preview.project.floors.reduce((n, floor) => n + floor.walls.length, 0), assets: preview.assets })}</p>
+          <div class="border border-[#141414]/20 bg-[#FBF9ED] p-3">
+            <h3 class="break-words font-bold">{preview.project.name || $t('library.untitled')}</h3>
+            <p class="mt-1 text-sm text-[#4A4A44]">{$t('package.summary', { floors: preview.project.floors.length, walls: preview.project.floors.reduce((n, floor) => n + floor.walls.length, 0), assets: preview.assets })}</p>
           </div>
-          {#each preview.warnings as warning}<p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{projectServiceMessage(warning, $locale)}</p>{/each}
-          <p class="text-sm text-gray-500">{$t('package.copyHelp')}</p>
+          {#each preview.warnings as warning}<p class="border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{projectServiceMessage(warning, $locale)}</p>{/each}
+          <p class="text-sm text-[#4A4A44]">{$t('package.copyHelp')}</p>
         {/if}
       {/if}
-      {#if error}<p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-900">{projectServiceMessage(error, $locale)}</p>{/if}
-      {#if preview}<button onclick={original} class="text-sm font-semibold text-blue-600 underline">{$t('package.original')}</button>{/if}
+      {#if error}<p role="alert" class="border border-red-300 bg-red-50 p-3 text-sm text-red-900">{projectServiceMessage(error, $locale)}</p>{/if}
+      {#if preview}<button onclick={original} class="text-xs font-bold uppercase tracking-wider text-[#2557E8] underline underline-offset-4">{$t('package.original')}</button>{/if}
     </div>
-    <div class="flex flex-wrap justify-end gap-3 border-t border-gray-100 px-5 py-4">
-      <button onclick={onclose} disabled={importing} class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold disabled:opacity-40">{complete ? $t('transfer.done') : $t('transfer.cancel')}</button>
-      {#if !complete}<button onclick={importCopy} disabled={reading || importing || !preview} class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{importing ? $t('package.busy') : $t('package.confirm')}</button>{/if}
+    <div class="flex flex-wrap justify-end gap-3 border-t border-[#141414]/15 px-6 py-4">
+      <button onclick={onclose} disabled={importing} class="rounded-full border border-[#141414]/25 px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141414] disabled:opacity-40">{complete ? $t('transfer.done') : $t('transfer.cancel')}</button>
+      {#if !complete}<button onclick={importCopy} disabled={reading || importing || !preview} class="rounded-full bg-[#2557E8] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-white disabled:opacity-40">{importing ? $t('package.busy') : $t('package.confirm')}</button>{/if}
     </div>
   </div>
 </dialog>

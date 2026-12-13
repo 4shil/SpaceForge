@@ -9,7 +9,7 @@ export type VisionSupport = 'supported' | 'unsupported' | 'unknown';
 export interface VisionCapability { support: VisionSupport; reason: string }
 
 const UNSUPPORTED = /(^|[-_/])(o1-mini|o1-preview|o1|gpt-3\.5|text-embedding|whisper|tts|dall-e|moderation)([-_/]|$)/i;
-const SUPPORTED = /(gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-5|gpt-4-vision|claude[-_]?(3|4)|gemini|llava|qwen.*vl|pixtral|llama[-_]?3\.2.*vision|llama.*vision|gemma[-_]?3|grok.*vision|mistral.*vision|internvl|idefics)/i;
+const SUPPORTED = /(gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-5|gpt-4-vision|glm[-_]?[45](?:\.\d+)?v|subq[-_]?savant|claude[-_]?(3|4)|gemini|llava|qwen.*vl|pixtral|llama[-_]?3\.2.*vision|llama.*vision|gemma[-_]?3|grok.*vision|mistral.*vision|internvl|idefics)/i;
 
 export function detectVisionSupport(provider: ProviderKind, model: string): VisionCapability {
   const value = (model ?? '').trim();

@@ -16,6 +16,8 @@
   import ProjectActionsMenu from '$lib/components/ProjectActionsMenu.svelte';
   import { houseTemplates } from '$lib/utils/houseTemplates';
   import DesignBriefDialog from '$lib/components/DesignBriefDialog.svelte';
+  import EditorialCursor from '$lib/components/EditorialCursor.svelte';
+  import HouseTemplateIcon from '$lib/components/HouseTemplateIcon.svelte';
   import type { DesignRequirements } from '$lib/models/designRequirements';
 
   const openingLifetime = new AbortController();
@@ -39,6 +41,8 @@
   let newProjectButton = $state<HTMLButtonElement>();
   let showTemplateModal = $state(false);
   let showBriefDialog = $state(false);
+  let menuOpen = $state(false);
+  let projectsSection = $state<HTMLElement>();
   let projectSearch = $state('');
   let sortOrder = $state<'recent' | 'name-asc' | 'name-desc'>('recent');
   let visibleProjects = $derived.by(() => {
@@ -195,161 +199,244 @@
 {#if packageOpen}<ProjectPackageDialog onclose={() => packageOpen = false} onimported={afterRestore} />{/if}
 {#if showBriefDialog}<DesignBriefDialog onclose={() => showBriefDialog = false} oncreate={createFromBrief} />{/if}
 
-<div class="min-h-screen bg-[#f4f5f3]">
-  <!-- Header -->
-  <div class="border-b border-slate-200 bg-[#fbfbf9]">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-6 py-5">
-      <div class="flex items-center gap-3">
-        <img src="/spaceforge-mark.svg" alt="" class="h-10 w-10" />
+<EditorialCursor hidden={showWelcome || restoreOpen || packageOpen || showBriefDialog || showTemplateModal || !!actionDialog} />
+
+<div class="relative isolate min-h-screen overflow-x-hidden bg-[#F7F6E6] text-[#141414]">
+  <div class="flex min-h-[100dvh] flex-col">
+    <!-- Editorial Header -->
+    <header class="mx-auto flex w-full max-w-[1480px] items-center justify-between px-6 py-6 sm:px-12 lg:px-16">
+    <a href={resolve('/')} class="group flex items-center gap-3.5">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true" class="text-[#141414]">
+        <line x1="4" y1="4" x2="20" y2="20" />
+        <line x1="20" y1="4" x2="4" y2="20" />
+        <circle cx="18" cy="6" r="2.5" fill="currentColor" stroke="none" />
+      </svg>
+      <div class="leading-[1.08]">
+        <h1 class="text-base font-bold tracking-tight text-[#141414] sm:text-lg">SpaceForge</h1>
+        <p class="text-xs font-medium text-[#141414]/70">{$t('spaceforge.brand')}</p>
+      </div>
+    </a>
+
+    <div class="relative">
+      <button
+        type="button"
+        aria-label="Menu"
+        aria-expanded={menuOpen}
+        onclick={() => menuOpen = !menuOpen}
+        class="flex h-16 w-16 items-center justify-center rounded-full text-[#141414] transition-colors"
+      >
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+          {#if menuOpen}
+            <line x1="5" y1="5" x2="19" y2="19" />
+            <line x1="19" y1="5" x2="5" y2="19" />
+          {:else}
+            <line x1="3" y1="7" x2="21" y2="7" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="17" x2="21" y2="17" />
+          {/if}
+        </svg>
+      </button>
+
+      {#if menuOpen}
+        <nav aria-label="Studio menu" class="absolute right-0 top-20 z-40 flex flex-col items-end gap-2">
+          <button type="button" onclick={() => { menuOpen = false; showBriefDialog = true; }} class="w-fit whitespace-nowrap rounded-full px-5 py-2 text-right text-lg font-extrabold uppercase tracking-wider text-[#141414] sm:text-xl">{$t('spaceforge.dashboard.aiCreate')}</button>
+          <button type="button" onclick={() => { menuOpen = false; newProject(); }} class="w-fit whitespace-nowrap rounded-full px-5 py-2 text-right text-lg font-extrabold uppercase tracking-wider text-[#141414] sm:text-xl">{$t('library.new')}</button>
+          <button type="button" onclick={() => { menuOpen = false; showTemplateModal = true; }} class="w-fit whitespace-nowrap rounded-full px-5 py-2 text-right text-lg font-extrabold uppercase tracking-wider text-[#141414] sm:text-xl">{$t('library.templates')}</button>
+          <button type="button" onclick={() => { menuOpen = false; openRestore(); }} class="mt-2 w-fit whitespace-nowrap rounded-full px-5 py-1.5 text-right text-sm font-medium text-[#141414]/80">{$t('library.restore')}</button>
+          <button type="button" onclick={() => { menuOpen = false; openPackage(); }} class="w-fit whitespace-nowrap rounded-full px-5 py-1.5 text-right text-sm font-medium text-[#141414]/80">{$t('library.package')}</button>
+          <a href={USER_GUIDE_URL} target="_blank" rel="noopener" onclick={() => menuOpen = false} class="w-fit whitespace-nowrap rounded-full px-5 py-1.5 text-right text-sm font-medium text-[#141414]/80">{$t('help.userGuide')}</a>
+        </nav>
+      {/if}
+    </div>
+  </header>
+
+  <!-- Editorial Hero -->
+  <section class="mx-auto flex w-full max-w-[1480px] flex-1 flex-col justify-center px-6 pb-10 pt-2 sm:px-12 lg:px-16">
+    <div class="w-full">
+      <h2
+        data-cursor="headline"
+        class="w-fit text-[clamp(3rem,8.8vw,7.6rem)] font-black uppercase leading-[0.89] tracking-[-0.035em] text-[#141414] select-none"
+      >
+        BUILDING THE<br />
+        FUTURE BACKED<br />
+        BY DESIGN
+      </h2>
+
+      <div class="mt-8 flex flex-col justify-between gap-8 sm:mt-10 sm:flex-row sm:items-end">
+        <p class="max-w-sm text-sm leading-relaxed text-[#4A4A44] sm:text-base">
+          We're helping to make architectural floor-plan design more accessible, less opaque, and easier to navigate from brief to 3D.
+        </p>
+
+        <button
+          type="button"
+          onclick={() => projectsSection?.scrollIntoView({ behavior: 'smooth' })}
+          class="group relative inline-flex items-center self-end pr-6 pt-2 text-left"
+        >
+          <span
+            aria-hidden="true"
+            class="absolute right-0 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full bg-[#2557E8] transition-transform duration-300 group-hover:scale-110"
+          ></span>
+          <span class="relative z-10 text-3xl font-black uppercase tracking-[-0.02em] text-[#141414] sm:text-4xl">
+            EXPLORE
+          </span>
+        </button>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- Studio Library & Actions -->
+  <section bind:this={projectsSection} id="projects" class="min-h-[100dvh] border-t border-[#141414]/15 bg-[#F7F6E6]">
+    <div class="mx-auto max-w-[1480px] px-6 py-12 sm:px-12 lg:px-16">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">SpaceForge</h1>
-          <p class="mt-0.5 text-xs text-slate-500">{$t('spaceforge.brand')}</p>
+          <h2 data-cursor="headline" class="w-fit text-4xl font-black uppercase leading-none tracking-[-0.03em] text-[#141414] sm:text-5xl">PROJECTS</h2>
+          <p class="mt-2 text-xs font-medium text-[#4A4A44]">{$t('library.local')}</p>
         </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          onclick={() => showTemplateModal = true}
-          class="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-          {$t('library.templates')}
-        </button>
-        <button
-          bind:this={newProjectButton}
-          onclick={newProject}
-          class="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          {$t('library.new')}
-        </button>
-        <button onclick={() => showBriefDialog = true} class="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-800 transition-colors hover:bg-indigo-100">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M8 12h8M12 8v8"/></svg>
-          {$t('spaceforge.dashboard.aiCreate')}
-        </button>
-      </div>
-    </div>
-  </div>
 
-  <div class="mx-auto max-w-6xl px-6 py-8">
-    {#if duplicating}<p role="status" class="mb-4 text-sm text-gray-500">{$t('library.duplicating')}</p>
-    {:else}
-      {@const copy = projects.find(project => project.id === duplicatedId)}
-      {#if copy}<p role="status" bind:this={duplicateStatus} class="mb-4 text-sm text-gray-600">{$t('library.duplicated', { name: copy.name || $t('library.untitled') })}</p>{/if}
-    {/if}
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
-      <p>{$t('library.local')}</p>
-      <div class="flex flex-wrap gap-4">
-        {#if !libraryError}<button class="font-semibold text-blue-600 underline" onclick={backupLibrary}>{$t('library.backup')}</button>{/if}
-        <button class="font-semibold text-blue-600 underline" onclick={() => openRestore()}>{$t('library.restore')}</button>
-        <button class="font-semibold text-blue-600 underline" onclick={openPackage}>{$t('library.package')}</button>
-        <a class="font-semibold text-blue-600 underline" href={USER_GUIDE_URL} target="_blank" rel="noopener">{$t('help.userGuide')}</a>
-      </div>
-    </div>
-    <LibraryStorageNote active={projects.length > 0 && !libraryError} />
-    {#if projects.length > 0}
-      <div class="mb-4 flex flex-wrap gap-3">
-        <label class="min-w-52 flex-1">
-          <span class="sr-only">{$t('spaceforge.dashboard.search')}</span>
-          <input bind:value={projectSearch} type="search" placeholder={$t('spaceforge.dashboard.search')} class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
-        </label>
-        <label>
-          <span class="sr-only">{$t('spaceforge.dashboard.sort')}</span>
-          <select bind:value={sortOrder} aria-label={$t('spaceforge.dashboard.sort')} class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
-            <option value="recent">{$t('spaceforge.dashboard.recent')}</option>
-            <option value="name-asc">{$t('spaceforge.dashboard.nameAsc')}</option>
-            <option value="name-desc">{$t('spaceforge.dashboard.nameDesc')}</option>
-          </select>
-        </label>
-      </div>
-    {/if}
-    {#if libraryError}
-      <div role="alert" bind:this={libraryAlert} class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-        <p>{projectServiceMessage(libraryError, $locale)}</p>
-        <div class="mt-3 flex gap-4">
-          <button class="font-semibold underline" onclick={() => withLibraryError(refreshProjects)}>{$t('library.retry')}</button>
-          <button class="font-semibold underline" onclick={backupLibrary}>{$t('library.backup')}</button>
-        </div>
-      </div>
-    {/if}
-    {#if loading && projects.length === 0}
-      <p role="status" class="py-12 text-center text-gray-500">{$t('library.loadingSaved')}</p>
-    {:else if projects.length === 0 && !libraryError}
-      <div class="text-center py-24">
-        <div class="w-16 h-16 bg-gray-200 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-gray-400"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-        </div>
-        <p class="text-lg text-gray-400 font-medium">{$t('library.empty')}</p>
-        <p class="text-sm text-gray-300 mt-1">{$t('library.emptyHelp')}</p>
-        <div class="mt-6 flex items-center gap-3 justify-center">
-          <button onclick={newProject} class="px-5 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-semibold text-sm">
-            {$t('library.create')}
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            onclick={() => showBriefDialog = true}
+            class="flex items-center gap-2 rounded-full bg-[#2557E8] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-white sm:text-sm"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M8 12h8M12 8v8"/></svg>
+            {$t('spaceforge.dashboard.aiCreate')}
           </button>
-          <button onclick={() => showTemplateModal = true} class="px-5 py-2.5 bg-white text-gray-700 rounded-lg hover:bg-gray-100 font-semibold text-sm border border-gray-200">
-            {$t('library.fromTemplate')}
+          <button
+            bind:this={newProjectButton}
+            onclick={newProject}
+            class="flex items-center gap-2 rounded-full bg-[#141414] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-[#F7F6E6] sm:text-sm"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            {$t('library.new')}
+          </button>
+          <button
+            onclick={() => showTemplateModal = true}
+            class="flex items-center gap-2 rounded-full border border-[#141414]/30 bg-transparent px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#141414] sm:text-sm"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            {$t('library.templates')}
           </button>
         </div>
       </div>
-    {:else if visibleProjects.length === 0}
-      <p class="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500">{$t('spaceforge.dashboard.noMatches')}</p>
-    {:else}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {#each visibleProjects as project (project.id)}
-          <div class="group bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-gray-300 transition-all duration-200 relative {project.id === duplicatedId ? 'ring-2 ring-blue-400' : ''}">
-            <!-- Thumbnail -->
-            <a href={resolve(`/editor?id=${encodeURIComponent(project.id)}`)} aria-label={$t('library.openName', { name: project.name || $t('library.untitled') })} class="block">
-              <div class="aspect-[4/3] bg-gray-100 relative overflow-hidden">
-                {#if Object.hasOwn(thumbnails, project.id) && thumbnails[project.id]}
-                  <img src={thumbnails[project.id]} alt="" class="w-full h-full object-contain" />
-                {:else}
-                  <div class="w-full h-full flex items-center justify-center">
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="text-gray-300"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-                  </div>
-                {/if}
-              </div>
-            </a>
 
-            <!-- Info -->
-            <div class="p-4">
-              <a href={resolve(`/editor?id=${encodeURIComponent(project.id)}`)} class="block">
-                <h3 class="font-semibold text-gray-800 text-sm truncate">{project.name || $t('library.untitled')}</h3>
-              </a>
-              <p class="text-xs text-gray-400 mt-1">{formatDate(project.updatedAt, $locale)}</p>
-            </div>
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#141414]/15 pb-4 text-xs font-semibold uppercase tracking-wider text-[#141414]/75">
+        <div class="flex flex-wrap gap-5">
+          {#if !libraryError}<button class="rounded-full px-2 py-1 underline underline-offset-4 hover:text-[#141414]" onclick={backupLibrary}>{$t('library.backup')}</button>{/if}
+          <button class="rounded-full px-2 py-1 underline underline-offset-4 hover:text-[#141414]" onclick={() => openRestore()}>{$t('library.restore')}</button>
+          <button class="rounded-full px-2 py-1 underline underline-offset-4 hover:text-[#141414]" onclick={openPackage}>{$t('library.package')}</button>
+          <a class="rounded-full px-2 py-1 underline underline-offset-4 hover:text-[#141414]" href={USER_GUIDE_URL} target="_blank" rel="noopener">{$t('help.userGuide')}</a>
+        </div>
+      </div>
 
-            <ProjectActionsMenu name={project.name} disabled={duplicating}
-              onaction={(action) => {
-                if (action === 'open') goto(resolve(`/editor?id=${encodeURIComponent(project.id)}`));
-                else if (action === 'duplicate') void duplicateProject(project.id);
-                else openAction(action, project);
-              }} />
+      {#if duplicating}<p role="status" class="mb-4 text-sm text-[#4A4A44]">{$t('library.duplicating')}</p>
+      {:else}
+        {@const copy = projects.find(project => project.id === duplicatedId)}
+        {#if copy}<p role="status" bind:this={duplicateStatus} class="mb-4 text-sm text-[#141414]">{$t('library.duplicated', { name: copy.name || $t('library.untitled') })}</p>{/if}
+      {/if}
+      <LibraryStorageNote active={projects.length > 0 && !libraryError} />
+      {#if projects.length > 0}
+        <div class="mb-7 flex flex-wrap gap-3">
+          <label class="min-w-52 flex-1">
+            <span class="sr-only">{$t('spaceforge.dashboard.search')}</span>
+            <input bind:value={projectSearch} type="search" placeholder={$t('spaceforge.dashboard.search')} class="w-full rounded-none border border-[#141414]/25 bg-[#FBF9ED] px-4 py-3 text-sm font-medium text-[#141414] placeholder:text-[#141414]/45 outline-none focus:border-[#141414]" />
+          </label>
+          <label>
+            <span class="sr-only">{$t('spaceforge.dashboard.sort')}</span>
+            <select bind:value={sortOrder} aria-label={$t('spaceforge.dashboard.sort')} class="rounded-none border border-[#141414]/25 bg-[#FBF9ED] px-4 py-3 text-sm font-medium text-[#141414] outline-none focus:border-[#141414]">
+              <option value="recent">{$t('spaceforge.dashboard.recent')}</option>
+              <option value="name-asc">{$t('spaceforge.dashboard.nameAsc')}</option>
+              <option value="name-desc">{$t('spaceforge.dashboard.nameDesc')}</option>
+            </select>
+          </label>
+        </div>
+      {/if}
+      {#if libraryError}
+        <div role="alert" bind:this={libraryAlert} class="mb-6 border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          <p>{projectServiceMessage(libraryError, $locale)}</p>
+          <div class="mt-3 flex gap-4">
+            <button class="font-semibold underline" onclick={() => withLibraryError(refreshProjects)}>{$t('library.retry')}</button>
+            <button class="font-semibold underline" onclick={backupLibrary}>{$t('library.backup')}</button>
           </div>
-        {/each}
-      </div>
-    {/if}
-  </div>
+        </div>
+      {/if}
+      {#if loading && projects.length === 0}
+        <p role="status" class="py-12 text-center text-[#4A4A44]">{$t('library.loadingSaved')}</p>
+      {:else if projects.length === 0 && !libraryError}
+        <div class="border border-dashed border-[#141414]/25 bg-[#FBF9ED]/50 py-20 text-center">
+          <p class="text-lg font-bold uppercase tracking-wide text-[#141414]">{$t('library.empty')}</p>
+          <p class="mt-1 text-sm text-[#4A4A44]">{$t('library.emptyHelp')}</p>
+          <div class="mt-6 flex items-center justify-center gap-3">
+            <button onclick={newProject} class="rounded-full bg-[#141414] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-[#F7F6E6]">
+              {$t('library.create')}
+            </button>
+            <button onclick={() => showTemplateModal = true} class="rounded-full border border-[#141414]/30 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-[#141414]">
+              {$t('library.fromTemplate')}
+            </button>
+          </div>
+        </div>
+      {:else if visibleProjects.length === 0}
+        <p class="border border-dashed border-[#141414]/25 bg-[#FBF9ED]/50 py-16 text-center text-sm text-[#4A4A44]">{$t('spaceforge.dashboard.noMatches')}</p>
+      {:else}
+        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {#each visibleProjects as project (project.id)}
+            <div class="group relative overflow-hidden border border-[#141414]/20 bg-[#FBF9ED] transition-all duration-200 hover:border-[#141414] {project.id === duplicatedId ? 'ring-2 ring-[#2557E8]' : ''}">
+              <!-- Thumbnail -->
+              <a href={resolve(`/editor?id=${encodeURIComponent(project.id)}`)} aria-label={$t('library.openName', { name: project.name || $t('library.untitled') })} class="block">
+                <div class="relative aspect-[4/3] overflow-hidden border-b border-[#141414]/10 bg-[#EFEEDE]">
+                  {#if Object.hasOwn(thumbnails, project.id) && thumbnails[project.id]}
+                    <img src={thumbnails[project.id]} alt="" class="h-full w-full object-contain" />
+                  {:else}
+                    <div class="flex h-full w-full items-center justify-center">
+                      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="text-[#141414]/25"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                    </div>
+                  {/if}
+                </div>
+              </a>
+
+              <!-- Info -->
+              <div class="p-4">
+                <a href={resolve(`/editor?id=${encodeURIComponent(project.id)}`)} class="block">
+                  <h3 class="truncate text-base font-extrabold tracking-tight text-[#141414]">{project.name || $t('library.untitled')}</h3>
+                </a>
+                <p class="mt-1 text-xs font-medium text-[#4A4A44]">{formatDate(project.updatedAt, $locale)}</p>
+              </div>
+
+              <ProjectActionsMenu name={project.name} disabled={duplicating}
+                onaction={(action) => {
+                  if (action === 'open') goto(resolve(`/editor?id=${encodeURIComponent(project.id)}`));
+                  else if (action === 'duplicate') void duplicateProject(project.id);
+                  else openAction(action, project);
+                }} />
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </section>
 
   {#if actionDialog}
     <dialog use:modalDialog aria-labelledby="library-action-title" aria-describedby="library-action-description"
       oncancel={(event) => { event.preventDefault(); closeAction(); }}
       onclose={(event) => reconcileNativeClose(event, actionBusy, closeAction)}
-      class="m-auto w-[28rem] max-w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto rounded-2xl bg-white p-5 text-gray-800 shadow-2xl backdrop:bg-black/50">
+      class="m-auto w-[28rem] max-w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto border border-[#141414]/25 bg-[#F7F6E6] p-6 text-[#141414] shadow-2xl backdrop:bg-[#141414]/50">
       <form onsubmit={(event) => { event.preventDefault(); void submitAction(); }}>
-        <h2 id="library-action-title" class="text-lg font-semibold">{actionDialog.type === 'rename' ? $t('library.renameTitle') : $t('library.deleteTitle')}</h2>
-        <p id="library-action-description" class="mt-2 break-words text-sm text-gray-500">
+        <h2 id="library-action-title" class="text-lg font-black uppercase tracking-tight">{actionDialog.type === 'rename' ? $t('library.renameTitle') : $t('library.deleteTitle')}</h2>
+        <p id="library-action-description" class="mt-2 break-words text-sm text-[#4A4A44]">
           {#if actionDialog.type === 'rename'}{$t('library.renameHelp', { name: actionDialog.name })}
           {:else}{$t('library.deleteHelp', { name: actionDialog.name })}{/if}
         </p>
         {#if actionDialog.type === 'rename'}
-          <label for="library-project-name" class="mt-4 block text-sm font-medium">{$t('library.name')}</label>
+          <label for="library-project-name" class="mt-4 block text-xs font-bold uppercase tracking-wider">{$t('library.name')}</label>
           <input id="library-project-name" type="text" bind:value={renameValue} disabled={actionBusy} required
-            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-blue-500" />
+            class="mt-1 w-full rounded-none border border-[#141414]/25 bg-[#FBF9ED] px-3 py-2 text-sm text-[#141414] outline-none focus:border-[#141414]" />
         {/if}
-        {#if actionError}<p role="alert" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-900">{projectServiceMessage(actionError, $locale)}</p>{/if}
-        {#if actionBusy}<p role="status" class="mt-4 text-sm text-gray-500">{actionDialog.type === 'rename' ? $t('library.saving') : $t('library.deleting')}</p>{/if}
-        <div class="mt-5 flex justify-end gap-3">
-          <button type="button" onclick={closeAction} disabled={actionBusy} class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold disabled:opacity-40">{$t('library.cancel')}</button>
+        {#if actionError}<p role="alert" class="mt-4 border border-red-300 bg-red-50 p-3 text-sm text-red-900">{projectServiceMessage(actionError, $locale)}</p>{/if}
+        {#if actionBusy}<p role="status" class="mt-4 text-sm text-[#4A4A44]">{actionDialog.type === 'rename' ? $t('library.saving') : $t('library.deleting')}</p>{/if}
+        <div class="mt-6 flex justify-end gap-3">
+          <button type="button" onclick={closeAction} disabled={actionBusy} class="rounded-full border border-[#141414]/25 px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141414] disabled:opacity-40">{$t('library.cancel')}</button>
           <button type="submit" disabled={actionBusy || (actionDialog.type === 'rename' && !renameValue.trim())}
-            class="rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 {actionDialog.type === 'rename' ? 'bg-blue-600' : 'bg-red-600'}">
+            class="rounded-full px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-white disabled:opacity-40 {actionDialog.type === 'rename' ? 'bg-[#2557E8]' : 'bg-red-600'}">
             {actionDialog.type === 'rename' ? $t('library.saveName') : $t('library.deleteTitle')}
           </button>
         </div>
@@ -359,25 +446,29 @@
 
   <!-- Template Modal -->
   {#if showTemplateModal}
-    <dialog use:modalDialog class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" aria-label={$t('welcome.templatesTitle')} onclick={(e) => { if (e.target === e.currentTarget) showTemplateModal = false; }} oncancel={(e) => { e.preventDefault(); showTemplateModal = false; }}>
-      <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-xl w-full mx-4 max-h-[85vh] overflow-auto">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-2xl font-bold text-gray-800">{$t('welcome.templatesTitle')}</h2>
-          <button aria-label={$t('library.closeTemplates')} onclick={() => showTemplateModal = false} class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    <dialog use:modalDialog class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-[#141414]/45 backdrop-blur-sm" aria-label={$t('welcome.templatesTitle')} onclick={(e) => { if (e.target === e.currentTarget) showTemplateModal = false; }} oncancel={(e) => { e.preventDefault(); showTemplateModal = false; }}>
+      <div class="mx-4 max-h-[85vh] w-full max-w-xl overflow-auto border border-[#141414]/25 bg-[#F7F6E6] p-8 text-[#141414] shadow-2xl">
+        <div class="mb-2 flex items-center justify-between gap-4">
+          <h2 class="text-2xl font-black uppercase tracking-tight text-[#141414]">{$t('welcome.templatesTitle')}</h2>
+          <button aria-label={$t('library.closeTemplates')} onclick={() => showTemplateModal = false} class="flex h-9 w-9 items-center justify-center rounded-full text-[#141414]/70 hover:bg-[#141414]/5 hover:text-[#141414]">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg>
+          </button>
         </div>
-        <p class="text-sm text-gray-400 mb-6">{$t('welcome.templatesSubtitle')}</p>
+        <p class="mb-6 text-sm text-[#4A4A44]">{$t('welcome.templatesSubtitle')}</p>
         <div class="space-y-3">
           {#each houseTemplates as template, i}
             <button
               onclick={() => createFromTemplate(i)}
-              class="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 transition-all text-left"
+              class="flex w-full items-center gap-4 border border-[#141414]/20 bg-[#FBF9ED] p-4 text-left transition-colors hover:border-[#141414]"
             >
-              <span class="text-3xl">{template.icon}</span>
-              <div class="flex-1 min-w-0">
-                <div class="font-semibold text-gray-800">{templateLabels[template.name] ? $t(templateLabels[template.name].name) : template.name}</div>
-                <div class="text-xs text-gray-400">{templateLabels[template.name] ? $t(templateLabels[template.name].description) : template.description}</div>
+              <div class="flex h-11 w-11 shrink-0 items-center justify-center border border-[#141414]/15 bg-[#F7F6E6] text-[#141414]">
+                <HouseTemplateIcon name={template.icon} className="h-6 w-6" />
               </div>
-              <span class="text-xs font-medium text-blue-500 bg-blue-50 px-2 py-1 rounded-lg shrink-0">{template.area}</span>
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-[#141414]">{templateLabels[template.name] ? $t(templateLabels[template.name].name) : template.name}</div>
+                <div class="text-xs text-[#4A4A44]">{templateLabels[template.name] ? $t(templateLabels[template.name].description) : template.description}</div>
+              </div>
+              <span class="shrink-0 rounded-full bg-[#2557E8] px-3 py-1 text-xs font-bold text-white">{template.area}</span>
             </button>
           {/each}
         </div>
@@ -385,3 +476,16 @@
     </dialog>
   {/if}
 </div>
+
+<style>
+  :global(html),
+  :global(body) {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  :global(html::-webkit-scrollbar),
+  :global(body::-webkit-scrollbar) {
+    display: none;
+  }
+</style>

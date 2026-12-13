@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 
-export type ProviderKind = 'openai' | 'openrouter' | 'custom';
+export type ProviderKind = 'openai' | 'openrouter' | 'glm' | 'subq' | 'custom';
 export interface AiSessionConfig { provider: ProviderKind; baseUrl: string; model: string; apiKey: string; timeoutMs: number; maxOutputTokens: number; maxToolCalls: number; maxIterations: number; usageBudgetTokens: number | null }
 export interface PublicAiSettings extends Omit<AiSessionConfig, 'apiKey'> { configured: boolean; maskedKey: string | null }
 const COOKIE = 'spaceforge_ai_session';
@@ -48,12 +48,22 @@ export function acquireAiRequest(id: string): () => void {
 }
 
 export function normalizeAiBaseUrl(value: string, provider: ProviderKind): string {
-  const base = provider === 'openai' ? (value.trim() || 'https://api.openai.com/v1') : provider === 'openrouter' ? (value.trim() || 'https://openrouter.ai/api/v1') : value.trim();
+  const base = provider === 'openai'
+    ? (value.trim() || 'https://api.openai.com/v1')
+    : provider === 'openrouter'
+      ? (value.trim() || 'https://openrouter.ai/api/v1')
+      : provider === 'glm'
+        ? (value.trim() || 'https://open.bigmodel.cn/api/paas/v4')
+        : provider === 'subq'
+          ? (value.trim() || 'https://api.subq.ai/v1')
+          : value.trim();
   let url: URL;
   try { url = new URL(base); } catch { throw new Error('Enter a valid provider URL.'); }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Provider endpoints must use HTTPS and cannot include credentials, query parameters or fragments.');
   if (provider === 'openai' && url.hostname !== 'api.openai.com') throw new Error('OpenAI must use https://api.openai.com/v1. Choose Custom for another endpoint.');
   if (provider === 'openrouter' && url.hostname !== 'openrouter.ai') throw new Error('OpenRouter must use https://openrouter.ai/api/v1. Choose Custom for another endpoint.');
+  if (provider === 'glm' && !['open.bigmodel.cn', 'api.z.ai'].includes(url.hostname)) throw new Error('GLM must use https://open.bigmodel.cn/api/paas/v4 or https://api.z.ai/api/paas/v4. Choose Custom for another endpoint.');
+  if (provider === 'subq' && url.hostname !== 'api.subq.ai') throw new Error('SubQ AI must use https://api.subq.ai/v1. Choose Custom for another endpoint.');
   if (provider === 'custom') {
     // Declared in src/env.ts and read only by the Node server; never compiled into browser code.
     const allowed = (process.env.SPACEFORGE_CUSTOM_AI_HOSTS ?? '').split(',').map(host => host.trim().toLowerCase()).filter(Boolean);
@@ -65,7 +75,7 @@ export function normalizeAiBaseUrl(value: string, provider: ProviderKind): strin
 export function validateAiConfig(value: unknown): AiSessionConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid AI settings.');
   const input = value as Record<string, unknown>;
-  if (!['openai', 'openrouter', 'custom'].includes(String(input.provider))) throw new Error('Choose a supported provider. Gemini is not enabled in this release.');
+  if (!['openai', 'openrouter', 'glm', 'subq', 'custom'].includes(String(input.provider))) throw new Error('Choose a supported provider. Gemini is not enabled in this release.');
   const provider = input.provider as ProviderKind;
   const baseUrl = normalizeAiBaseUrl(typeof input.baseUrl === 'string' ? input.baseUrl : '', provider);
   const model = typeof input.model === 'string' ? input.model.trim() : '';
@@ -83,6 +93,6 @@ export function validateAiConfig(value: unknown): AiSessionConfig {
 
 export function providerCapabilities(provider: ProviderKind) {
   if (provider === 'openai') return { text: true, structuredJson: 'model-dependent', functionCalling: 'model-dependent', multimodal: 'model-dependent', streaming: true, usageReporting: 'model-dependent', cancellation: true };
-  if (provider === 'openrouter') return { text: true, structuredJson: 'model-dependent', functionCalling: 'model-dependent', multimodal: 'model-dependent', streaming: true, usageReporting: 'model-dependent', cancellation: true };
+  if (provider === 'openrouter' || provider === 'glm' || provider === 'subq') return { text: true, structuredJson: 'model-dependent', functionCalling: 'model-dependent', multimodal: 'model-dependent', streaming: true, usageReporting: 'model-dependent', cancellation: true };
   return { text: true, structuredJson: 'endpoint-dependent', functionCalling: 'endpoint-dependent', multimodal: 'endpoint-dependent', streaming: true, usageReporting: 'endpoint-dependent', cancellation: true };
 }
