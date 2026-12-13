@@ -193,7 +193,7 @@
     {#each messages as message (message.id)}
       <article class="text-xs leading-5" class:assistant-message={message.role === 'assistant'}>
         <p class="mb-1 text-[9px] font-bold uppercase tracking-[.1em] text-[var(--sf-muted)]">{message.role === 'user' ? $t('sf.you') : 'SPACEFORGE'}</p>
-        {#if message.role === 'assistant' && !message.text && sending}<p class="text-[var(--sf-muted)]">{$t('sf.thinking')}</p>{:else}<p class="whitespace-pre-wrap break-words">{message.text}</p>{/if}
+        {#if message.role === 'assistant' && !message.text && sending}<p class="text-[var(--sf-muted)]">{$t('sf.thinking')}</p>{:else if message.role === 'assistant' && !message.text}<p class="text-[var(--sf-muted)]">{$t('sf.emptyAssistantReply')}</p>{:else}<p class="whitespace-pre-wrap break-words">{message.text}</p>{/if}
         {#if message.tools.length}<div class="mt-2 space-y-1">{#each message.tools as tool}<div class="flex items-center gap-2 border-l-2 border-[var(--sf-accent)] pl-2 text-[10px] text-[var(--sf-muted)]"><span>{tool.state === 'complete' ? '✓' : tool.state === 'failed' ? '!' : '…'}</span><span>{tool.name}</span>{#if tool.error}<span>{tool.error}</span>{/if}</div>{/each}</div>{/if}
       </article>
     {/each}

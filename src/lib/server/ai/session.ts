@@ -59,7 +59,12 @@ export function normalizeAiBaseUrl(value: string, provider: ProviderKind): strin
           : value.trim();
   let url: URL;
   try { url = new URL(base); } catch { throw new Error('Enter a valid provider URL.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Provider endpoints must use HTTPS and cannot include credentials, query parameters or fragments.');
+  // Loopback HTTP is permitted for custom providers only (local proxies/gateways on
+  // this machine); it still must pass the SPACEFORGE_CUSTOM_AI_HOSTS allowlist below.
+  // Named providers and non-loopback hosts remain HTTPS-only.
+  const loopbackHosts = ['localhost', '127.0.0.1', '::1', '[::1]'];
+  const isLoopbackHttp = provider === 'custom' && url.protocol === 'http:' && loopbackHosts.includes(url.hostname.toLowerCase());
+  if (((url.protocol !== 'https:' && !isLoopbackHttp) || url.username || url.password || url.search || url.hash)) throw new Error('Provider endpoints must use HTTPS (HTTP is allowed only for allowlisted loopback custom endpoints) and cannot include credentials, query parameters or fragments.');
   if (provider === 'openai' && url.hostname !== 'api.openai.com') throw new Error('OpenAI must use https://api.openai.com/v1. Choose Custom for another endpoint.');
   if (provider === 'openrouter' && url.hostname !== 'openrouter.ai') throw new Error('OpenRouter must use https://openrouter.ai/api/v1. Choose Custom for another endpoint.');
   if (provider === 'glm' && !['open.bigmodel.cn', 'api.z.ai'].includes(url.hostname)) throw new Error('GLM must use https://open.bigmodel.cn/api/paas/v4 or https://api.z.ai/api/paas/v4. Choose Custom for another endpoint.');

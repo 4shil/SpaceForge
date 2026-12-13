@@ -127,6 +127,21 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
           if (toolCalls >= session.config!.maxToolCalls || finishReason !== 'tool_calls') break;
           if (session.config!.usageBudgetTokens !== null && inputTokens + outputTokens >= session.config!.usageBudgetTokens) break;
         }
+        // Final synthesis: tool iterations can exhaust the loop (guidelines +
+        // corrected submit_requirements + ...) before the model ever writes
+        // text, leaving an empty reply. One bounded no-tools request turns
+        // the tool results into a written answer.
+        if (!abort.signal.aborted && toolCalls > 0 && generatedChars === 0
+          && (session.config!.usageBudgetTokens === null || inputTokens + outputTokens < session.config!.usageBudgetTokens)) {
+          providerRequests++; iterations++;
+          conversation.push({ role: 'system', content: 'The tool steps for this request are complete. Answer the user now directly in plain text using the tool results already in this conversation: summarize what was saved or found, the key dimensions/assumptions, and any clarification still needed. Do not call tools and do not claim geometry was generated.' });
+          try {
+            for await (const chunk of provider.stream(session.config!, conversation, [], abort.signal)) {
+              if (chunk.type === 'delta') { generatedChars += chunk.text.length; controller.enqueue(sse('message.delta', { text: chunk.text })); }
+              else if (chunk.type === 'usage') { reported = true; inputTokens += chunk.inputTokens; outputTokens += chunk.outputTokens; controller.enqueue(sse('usage.updated', { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, source: 'provider-reported' })); }
+            }
+          } catch { /* client shows a fallback note when no text arrived */ }
+        }
         if (!reported) controller.enqueue(sse('usage.updated', { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, source: 'estimated' }));
         controller.enqueue(sse('message.completed', { projectId: context.project.id, revision: context.project.revision, iterations, providerRequests, toolCalls, latencyMs: Date.now() - startTime }));
         controller.close();

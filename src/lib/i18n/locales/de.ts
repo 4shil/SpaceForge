@@ -89,7 +89,7 @@ export const de = {
   "sf.aiSettingsLoading": "Servereinstellungen werden geladen …",
   "sf.aiProvider": "Anbieter",
   "sf.customOpenAiEndpoint": "Benutzerdefinierter OpenAI-kompatibler Endpunkt",
-  "sf.customEndpointAllowlist": "Der Serveradministrator muss diesen HTTPS-Host in SPACEFORGE_CUSTOM_AI_HOSTS freigeben.",
+  "sf.customEndpointAllowlist": "Der Serveradministrator muss diesen Host in SPACEFORGE_CUSTOM_AI_HOSTS freigeben. HTTPS ist erforderlich, außer HTTP auf einem freigegebenen Loopback-Host (localhost).",
   "sf.modelIdentifier": "Modellkennung",
   "sf.enterModelId": "Modellkennung eingeben",
   "sf.loadModels": "Modelle laden",
