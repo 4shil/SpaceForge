@@ -273,3 +273,26 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
 - [ ] Live provider generation tests (5 planned): not run. No provider credentials exist in this
   environment (keys are server-session only by design); 0 live API calls consumed. Live behaviour
   of the new prompts remains unverified until a provider is configured in the UI.
+
+### Live verification + generation quality follow-ups (same branch, local only)
+
+- [x] Live provider tests through the app API against a local custom proxy
+  (`subq/subq-savant-latest`): loopback HTTP custom endpoints now allowed only when the host is
+  in `SPACEFORGE_CUSTOM_AI_HOSTS` (HTTPS unchanged elsewhere). 7 chat sessions consumed
+  (5 planned prompts + user's "create a l shaped house" + 1 retry). Knowledge injection and
+  `get_architectural_guidelines` observed working; blank-reply bug found (tool iterations
+  exhausted before any text) and fixed with a bounded no-tools final synthesis request plus a
+  UI empty-reply fallback. `submit_requirements` tool description now spells out the exact
+  v1 shape and omit-optional-fields rule after observed field-by-field validation retries.
+- [x] Generation taste fix: role preferred-size defaults in the solver, programme-weighted
+  row/column subdivision (was equal cells — 49 m² bathroom in user screenshot), and
+  footprint-from-programme envelope sizing (Σ preferred ×1.30 capped by plot; tight plots
+  unchanged). Analysis denominators, critique evidence, candidate rendering and previews now
+  use building-envelope dims; UI disclosure updated (en/pt).
+- [x] `docs/AI_FUNCTIONS.md`: 1,950-line verified reference of all AI functions (5 flows,
+  provider/session security, 13 tools + submit_requirements schema, knowledge system,
+  generator internals, vision/ML, inspection/self-correction, limits table, live findings,
+  discrepancies). §20 D7 updated to resolved.
+- [x] Verification: `npm run check` 0 errors; `npm test` 2,205 tests / 230 files passed;
+  production build passed; browser generation spec 1/1. No push/PR per user instruction
+  (branch remains local; PR #13 from earlier commits untouched).
