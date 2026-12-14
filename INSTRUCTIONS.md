@@ -31,7 +31,7 @@ preferred, diagonals allowed.
 - `place_furniture {op,id?,catalogId,x,y,rotationDeg?,scale?,widthCm?,depthCm?}` — x,y = centre
 - `move_furniture {op,id,x?,y?,rotationDeg?,scale?}`
 - `remove_entity {op,entity,id}` — entity `wall|door|window|furniture|surface`
-- `label_room {op,name,roomId?,anchor?}` — EXACTLY ONE of roomId/anchor; anchor `{x,y}` strictly inside room (use centre); prefer anchor for rooms made this batch; name <=40 chars
+- `label_room {op,name,roomId?,anchor?}` - EXACTLY ONE of roomId/anchor; anchor `{x,y}` strictly inside room (use centre); ALWAYS prefer anchor (room ids churn when rooms re-derive; anchor cannot go stale); name <=40 chars
 - `create_surface {op,id,kind,polygon,name?,color?}` — kind `road|driveway|path|parking|garden|lawn|patio|courtyard`; polygon `[{x,y}...]` perimeter order
 - `update_surface {op,id,kind?,polygon?,name?,color?}` by id
 

@@ -358,3 +358,22 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
 - [x] Offline: check 0 errors; full suite 2,282 tests pass; production build passes.
   NO live API calls this round — 3-call verification (house, L-shaped+parking/garden,
   visual correction) awaits explicit user authorization.
+
+### Final verification round (3 authorized live calls, local proxy)
+
+- [x] Call 1 `gc/gemini-2.5-flash` house: provider stream failed generically in 20.8s
+  (no geometry; likely gc-pool auth/stream issue — model metadata exists but chat path failed).
+- [x] Call 2 `openrouter/openrouter/free` house (117.9s): APPLIED after two in-turn
+  validation corrections (label_room both-fields, door position 0). 35 ops; offline re-apply:
+  5 rooms (Bedroom2 7.2, Living/Dining 17.5, Master 9.0, Bathroom2 22.5, Room5 6.8 m2),
+  furniture all inside rooms, lawn surface; BUT 3/5 rooms unreachable (only 3 doors),
+  1 generic label, kitchen squeezed into Living corner, only 2 windows. Pipeline works;
+  this generation's architecture is poor. Usage cum: in 29,733 / out 7,117 (reasoning 2,577).
+- [x] Call 3 visual correction on Call-2 design (212.4s, screenshot PNG + scene context):
+  targeted ops only (remove wrong door, add 3 doors, 1 label attempt).achieved: ALL rooms
+  reachable now; label missed (roomId churn — anchor preferred, INSTRUCTIONS updated offline).
+  Usage cum: in 23,805 / out 20,174 (reasoning 19,985). Screenshot before/after inspected (SVG render).
+- [x] Official SubQ credentials: none configured in env/.env (only proxy available);
+  Savant via proxy previously exhausted reasoning budgets on whole-house prompts — not retried.
+  3D live screenshot: not captured this round (2D SVG renders inspected; 3D path covered by existing tests).
+- [x] Offline after fixes: check 0 errors; targeted suites 60 pass; build passes. Budget 3/3 used, no further live calls.
