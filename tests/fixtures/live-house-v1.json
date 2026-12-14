@@ -1,0 +1,367 @@
+{
+  "houseOps": [
+    {
+      "op": "create_wall",
+      "id": "wN",
+      "start": {
+        "x": 0,
+        "y": 0
+      },
+      "end": {
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "wE",
+      "start": {
+        "x": 900,
+        "y": 0
+      },
+      "end": {
+        "x": 900,
+        "y": 700
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "wS",
+      "start": {
+        "x": 900,
+        "y": 700
+      },
+      "end": {
+        "x": 0,
+        "y": 700
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "wW",
+      "start": {
+        "x": 0,
+        "y": 700
+      },
+      "end": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "hw1",
+      "start": {
+        "x": 200,
+        "y": 0
+      },
+      "end": {
+        "x": 200,
+        "y": 700
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "mW",
+      "start": {
+        "x": 700,
+        "y": 0
+      },
+      "end": {
+        "x": 700,
+        "y": 450
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "mS",
+      "start": {
+        "x": 700,
+        "y": 450
+      },
+      "end": {
+        "x": 900,
+        "y": 450
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "b1W",
+      "start": {
+        "x": 200,
+        "y": 350
+      },
+      "end": {
+        "x": 700,
+        "y": 350
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "b1S",
+      "start": {
+        "x": 700,
+        "y": 350
+      },
+      "end": {
+        "x": 700,
+        "y": 450
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "b2W",
+      "start": {
+        "x": 0,
+        "y": 360
+      },
+      "end": {
+        "x": 200,
+        "y": 360
+      }
+    },
+    {
+      "op": "create_wall",
+      "id": "b2S",
+      "start": {
+        "x": 200,
+        "y": 360
+      },
+      "end": {
+        "x": 200,
+        "y": 700
+      }
+    },
+    {
+      "op": "add_door",
+      "wallId": "wS",
+      "offsetCm": 210,
+      "widthCm": 100
+    },
+    {
+      "op": "add_door",
+      "wallId": "hw1",
+      "position": 0.1,
+      "widthCm": 90,
+      "type": "single"
+    },
+    {
+      "op": "add_door",
+      "wallId": "mS",
+      "position": 0.5,
+      "widthCm": 90,
+      "type": "single"
+    },
+    {
+      "op": "add_window",
+      "wallId": "wN",
+      "offsetCm": 100,
+      "widthCm": 160,
+      "sillHeightCm": 90
+    },
+    {
+      "op": "add_window",
+      "wallId": "wE",
+      "offsetCm": 100,
+      "widthCm": 160,
+      "sillHeightCm": 90
+    },
+    {
+      "op": "label_room",
+      "name": "Master Bedroom",
+      "anchor": {
+        "x": 800,
+        "y": 225
+      }
+    },
+    {
+      "op": "label_room",
+      "name": "Bedroom 2",
+      "anchor": {
+        "x": 100,
+        "y": 180
+      }
+    },
+    {
+      "op": "label_room",
+      "name": "Bathroom 1",
+      "anchor": {
+        "x": 450,
+        "y": 525
+      }
+    },
+    {
+      "op": "label_room",
+      "name": "Bathroom 2",
+      "anchor": {
+        "x": 800,
+        "y": 525
+      }
+    },
+    {
+      "op": "label_room",
+      "name": "Living/Dining",
+      "anchor": {
+        "x": 500,
+        "y": 175
+      }
+    },
+    {
+      "op": "create_surface",
+      "id": "sLawn",
+      "kind": "lawn",
+      "polygon": [
+        {
+          "x": 0,
+          "y": 700
+        },
+        {
+          "x": 900,
+          "y": 700
+        },
+        {
+          "x": 900,
+          "y": 800
+        },
+        {
+          "x": 0,
+          "y": 800
+        }
+      ],
+      "name": "Yard"
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "bed_queen",
+      "x": 775,
+      "y": 260,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "wardrobe",
+      "x": 825,
+      "y": 380,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "nightstand",
+      "x": 750,
+      "y": 250,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "sofa",
+      "x": 500,
+      "y": 300,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "dining_table",
+      "x": 500,
+      "y": 200,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "dining_chair",
+      "x": 440,
+      "y": 200,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "fridge",
+      "x": 250,
+      "y": 150,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "stove",
+      "x": 300,
+      "y": 150,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "sink_k",
+      "x": 250,
+      "y": 130,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "bathtub",
+      "x": 825,
+      "y": 560,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "shower",
+      "x": 825,
+      "y": 600,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "toilet",
+      "x": 825,
+      "y": 640,
+      "rotationDeg": 0
+    },
+    {
+      "op": "place_furniture",
+      "catalogId": "potted_plant",
+      "x": 100,
+      "y": 100,
+      "rotationDeg": 0
+    }
+  ],
+  "correctionOps": [
+    {
+      "op": "remove_entity",
+      "entity": "door",
+      "id": "ai-add_door-11"
+    },
+    {
+      "op": "add_door",
+      "wallId": "wS",
+      "offsetCm": 800,
+      "widthCm": 100
+    },
+    {
+      "op": "add_door",
+      "wallId": "b2W",
+      "offsetCm": 100,
+      "widthCm": 90
+    },
+    {
+      "op": "add_door",
+      "wallId": "b1W",
+      "offsetCm": 250,
+      "widthCm": 90
+    },
+    {
+      "op": "label_room",
+      "name": "Foyer",
+      "roomId": "room-5-1797265738353"
+    }
+  ],
+  "_source": {
+    "house": {
+      "baseRevision": "rev-1",
+      "projectId": "live-test-project",
+      "sourceFile": "final-t1-ops.json"
+    },
+    "correction": {
+      "baseRevision": "rev-2",
+      "projectId": "live-test-project",
+      "sourceFile": "final-t3-ops.json"
+    }
+  }
+}

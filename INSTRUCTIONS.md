@@ -52,6 +52,11 @@ preferred, diagonals allowed.
   room created/reshaped when modifying), in the
   SAME batch after walls. Anchor strictly inside,
   never on a wall. One label per enclosed loop.
+- Connectivity HARD: trace before emitting:
+  exterior door -> entry/hall/living; EVERY other
+  enclosed room needs a door on a SHARED wall to a
+  reachable room. Count: doors >= enclosed rooms
+  (`opening` counts). Disconnected = rejected.
 - Surfaces never overlap building footprint (may abut).
 - Modify: smallest ops, preserve the rest.
 - Never claim compliance/certification.
@@ -96,13 +101,18 @@ Aspect HARD <=2.5 bedrooms+baths (prefer <=2.0);
 living/dining/kitchen prefer <=2.5, living may
 reach 3.0 open-plan. No dim >1500, area >60m2,
 sliver <100. Doors: internal 90, main 100-120,
-bath 70-80. Windows 120-180 wide, sill ~90, exterior.
+bath 70-80. Bathrooms 3.5-6m2 typical, never
+largest room; bedrooms 9-16m2. Windows 120-180
+wide, sill ~90, exterior.
 
 Adjacency:
 - Entry/Foyer -> Living/Hall ONLY (foyer transition;
   never straight into bedroom/bath)
 - Kitchen <-> Dining direct/open-plan; Utility on
   same wet wall as Kitchen/Bath
+- Kitchen: own enclosed labelled room unless
+  open-plan asked; appliances INSIDE its walls
+  along counters, never in living room.
 - Living <-> Dining (and kitchen): open-plan
   encouraged — modern + Kerala
 - Bedroom <-> Bath adjacent; bath off hall, or
@@ -117,8 +127,9 @@ Doors/windows/circulation:
   entry/garage); >=40cm from corners/ends; swing
   arc + landing clear of furniture/fixtures; never
   open onto WC/basin/bath/counter run.
-- Every habitable room >=1 window, exterior wall.
-  Kitchen: over sink preferred. Bath/utility:
+- >=1 window per habitable labelled room
+  (bedroom/living/kitchen/dining/study), exterior
+  wall. Kitchen: over sink preferred. Bath/utility:
   small high exterior window where wall exists.
 - Circulation (hall/corridor/foyer) <=~12% floor
   area: open-plan + foyer-edge hall, no long

@@ -377,3 +377,26 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   Savant via proxy previously exhausted reasoning budgets on whole-house prompts — not retried.
   3D live screenshot: not captured this round (2D SVG renders inspected; 3D path covered by existing tests).
 - [x] Offline after fixes: check 0 errors; targeted suites 60 pass; build passes. Budget 3/3 used, no further live calls.
+
+### Quality round: connectivity gates + live model evaluation
+
+- [x] Connectivity validation: design-changing batches must leave every enclosed room
+  reachable from an exterior entrance (multi-source BFS; duplex-safe, ensuite-ok);
+  doorless design batches are errors; furniture-only legacy batches warn only.
+  Duplicate labels on one enclosed room are errors (unpartitioned-design guard).
+  Dimension/label/furniture-overlap issues are warnings surfaced to the model.
+- [x] 3D defect fixed: exterior surfaces z-fought the site floor (raised +2cm, DoubleSide;
+  room floors DoubleSide against winding culling). Verified via Playwright harness:
+  real captured project renders in 2D and 3D, lawn surface visible.
+- [x] Captured live ops pinned as regression fixture (`tests/fixtures/live-house-v1.json` +
+  `live-fixture-regression.test.ts`): original batch now rejected (unreachable + duplicate
+  labels), corrected geometry reachable.
+- [x] Live this round (local proxy): llama-3.3-70b stream-fails via proxy; gc/flash pools
+  stream-fail; openrouter/free timed out once (600s); oc/nemotron-3.5-lightning-free:
+  S1 2-bed applied (77s, reachable, labelled; 1 bedroom missing, furniture overlaps),
+  S3 kitchen applied after gate-forced door correction (41s, Kitchen 20m2 reachable),
+  S2 3-bed failed convergence (unpartitioned labels / malformed args across 3 attempts).
+  Proxy process then died (connection refused) — S2 retry, L-shaped, courtyard, Kerala,
+  villa, modification, visual-correction and sealed duplex scenarios remain UNRUN pending
+  proxy restart. No further live calls made after proxy loss.
+- [x] Offline: check 0 errors; full suite 2,297 tests pass; production build passes.

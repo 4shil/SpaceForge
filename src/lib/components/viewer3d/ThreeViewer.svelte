@@ -1313,12 +1313,15 @@
       shape.closePath();
       const color = surface.color ? new THREE.Color(surface.color) : (SURFACE_COLORS_3D[surface.kind] ?? 0x9ca3af);
       const mat = new THREE.MeshStandardMaterial({
-        color, roughness: 0.95, ...depthOffset(DEPTH_ORDER.basePlane),
+        // DoubleSide: polygon winding is model-authored and may be CW or CCW.
+        color, roughness: 0.95, side: THREE.DoubleSide, ...depthOffset(DEPTH_ORDER.basePlane),
       });
       const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
       mesh.userData.renderMaterial = 'floor';
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = yOffset + 0.5;
+      // Raised 2cm above the site floor (which sits at yOffset+0.5 with the same
+      // depth level) — coplanar surfaces z-fight and lose intermittently (3D harness finding).
+      mesh.position.y = yOffset + 2.5;
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -1845,6 +1848,8 @@
       }
 
       Object.assign(material, depthOffset(DEPTH_ORDER.roomFloor));
+      // Polygon winding varies by room; FrontSide culling made some room floors invisible from above.
+      material.side = THREE.DoubleSide;
       const mesh = new THREE.Mesh(geo, material);
       // Rotate to lie on XZ plane, slightly above base floor
       mesh.userData.renderMaterial = 'floor';

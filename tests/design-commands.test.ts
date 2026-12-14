@@ -39,6 +39,32 @@ const rectangleOps = (withDoor = true): DesignOp[] => [
   ...(withDoor ? [{ op: 'add_door', wallId: 'w1', offsetCm: 200, widthCm: 90 } as DesignOp] : []),
 ];
 
+/** One labelled rectangle with an exterior door on the top wall. */
+const labelledRectangleOps = (width: number, height: number, label: string): DesignOp[] => [
+  { op: 'create_wall', id: 'w1', start: { x: 0, y: 0 }, end: { x: width, y: 0 } },
+  { op: 'create_wall', id: 'w2', start: { x: width, y: 0 }, end: { x: width, y: height } },
+  { op: 'create_wall', id: 'w3', start: { x: width, y: height }, end: { x: 0, y: height } },
+  { op: 'create_wall', id: 'w4', start: { x: 0, y: height }, end: { x: 0, y: 0 } },
+  { op: 'add_door', wallId: 'w1', offsetCm: width / 2, widthCm: 90 },
+  { op: 'label_room', name: label, anchor: { x: width / 2, y: height / 2 } },
+];
+
+/** Two 400x300 rooms sharing the x=400 divider (south wall segmented per room
+ * so the exterior door belongs only to the Living Room segment). Entrance
+ * door into the left room iff `withEntrance`, divider door iff `connect`. */
+const twoRoomOps = (connect: boolean, withEntrance = true): DesignOp[] => [
+  { op: 'create_wall', id: 'w1', start: { x: 0, y: 0 }, end: { x: 800, y: 0 } },
+  { op: 'create_wall', id: 'w2', start: { x: 800, y: 0 }, end: { x: 800, y: 300 } },
+  { op: 'create_wall', id: 'w3', start: { x: 800, y: 300 }, end: { x: 400, y: 300 } },
+  { op: 'create_wall', id: 'w4', start: { x: 0, y: 300 }, end: { x: 0, y: 0 } },
+  { op: 'create_wall', id: 'w5', start: { x: 400, y: 0 }, end: { x: 400, y: 300 } },
+  { op: 'create_wall', id: 'w6', start: { x: 400, y: 300 }, end: { x: 0, y: 300 } },
+  ...(withEntrance ? [{ op: 'add_door', wallId: 'w6', offsetCm: 200, widthCm: 90 } as DesignOp] : []),
+  ...(connect ? [{ op: 'add_door', wallId: 'w5', offsetCm: 150, widthCm: 90 } as DesignOp] : []),
+  { op: 'label_room', name: 'Living Room', anchor: { x: 200, y: 150 } },
+  { op: 'label_room', name: 'Bedroom', anchor: { x: 600, y: 150 } },
+];
+
 describe('parseDesignOperations', () => {
   it('rejects non-array, empty and oversized input', () => {
     expect(parseDesignOperations('nope').operations).toBeNull();
@@ -222,10 +248,9 @@ describe('validateDesignOps', () => {
     expect(result.warnings.join(' ')).toMatch(/no enclosed room detected/);
   });
 
-  it('warns when enclosed rooms have no doors', () => {
+  it('errors when a design batch encloses rooms with no doors at all', () => {
     const result = validateDesignOps(emptyProject(), 'f1', rectangleOps(false));
-    expect(result.errors).toEqual([]);
-    expect(result.warnings.join(' ')).toMatch(/no doors/);
+    expect(result.errors.join(' ')).toMatch(/no doors: enclosed rooms have no openings; accessibility via the door graph may fail/);
   });
 
   it('collects errors instead of throwing', () => {
@@ -469,6 +494,17 @@ describe('label_room', () => {
     expect(result.warnings!.join(' ')).toMatch(/label_room: room id "no-such-room" not found/);
   });
 
+  it('rejects two labels resolving to the same enclosed room (unpartitioned design)', () => {
+    const ops = mustParse([
+      ...rectangleOps(),
+      { op: 'label_room', name: 'Kitchen', anchor: { x: 200, y: 150 } },
+      { op: 'label_room', name: 'Bathroom', anchor: { x: 200, y: 150 } },
+    ]);
+    expect(() => applyDesignOpsToProject(emptyProject(), 'f1', ops)).toThrow(/duplicate label for the same enclosed room/);
+    const validated = validateDesignOps(emptyProject(), 'f1', ops);
+    expect(validated.errors.join(' ')).toMatch(/duplicate label for the same enclosed room/);
+  });
+
   it('requires exactly one of roomId/anchor and a 1..40 character trimmed name', () => {
     const both = parseDesignOperations([{ op: 'label_room', name: 'X', roomId: 'r1', anchor: { x: 0, y: 0 } }]);
     expect(both.operations).toBeNull();
@@ -482,5 +518,161 @@ describe('label_room', () => {
     const long = parseDesignOperations([{ op: 'label_room', name: 'x'.repeat(41), anchor: { x: 0, y: 0 } }]);
     expect(long.operations).toBeNull();
     expect(long.errors.join(' ')).toMatch(/name must be 1\.\.40 characters/);
+  });
+});
+
+describe('connectivity and dimension validation', () => {
+  it('rejects a disconnected room: design-changing apply throws and validate errors', () => {
+    const project = emptyProject();
+    const before = JSON.stringify(project);
+    expect(() => applyDesignOpsToProject(project, 'f1', twoRoomOps(false)))
+      .toThrow(/unreachable room\(s\): Bedroom/);
+    expect(JSON.stringify(project)).toBe(before);
+
+    const validated = validateDesignOps(emptyProject(), 'f1', twoRoomOps(false));
+    expect(validated.errors.join(' ')).toMatch(/unreachable room\(s\): Bedroom/);
+    expect(validated.errors.join(' ')).toMatch(/every enclosed room must be reachable from an entrance door through door openings \(add doors on shared walls\)/);
+  });
+
+  it('passes when every room connects to the entrance room via a shared-wall door', () => {
+    const result = applyDesignOpsToProject(emptyProject(), 'f1', twoRoomOps(true));
+    expect(result.rooms).toHaveLength(2);
+    expect(result.rooms.map(r => r.name).sort()).toEqual(['Bedroom', 'Living Room']);
+    expect(result.warnings?.join(' ') ?? '').not.toMatch(/unreachable/);
+    expect(validateDesignOps(emptyProject(), 'f1', twoRoomOps(true)).errors).toEqual([]);
+  });
+
+  it('passes a duplex: two units each with their own exterior entrance door', () => {
+    const unit = (prefix: string, x0: number, label: string): DesignOp[] => [
+      { op: 'create_wall', id: `${prefix}1`, start: { x: x0, y: 0 }, end: { x: x0 + 400, y: 0 } },
+      { op: 'create_wall', id: `${prefix}2`, start: { x: x0 + 400, y: 0 }, end: { x: x0 + 400, y: 300 } },
+      { op: 'create_wall', id: `${prefix}3`, start: { x: x0 + 400, y: 300 }, end: { x: x0, y: 300 } },
+      { op: 'create_wall', id: `${prefix}4`, start: { x: x0, y: 300 }, end: { x: x0, y: 0 } },
+      { op: 'add_door', wallId: `${prefix}1`, offsetCm: 200, widthCm: 90 },
+      { op: 'label_room', name: label, anchor: { x: x0 + 200, y: 150 } },
+    ];
+    const ops = [...unit('a', 0, 'Living Room'), ...unit('b', 600, 'Studio')];
+    const result = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(result.rooms).toHaveLength(2);
+    expect(result.warnings?.join(' ') ?? '').not.toMatch(/unreachable/);
+    expect(validateDesignOps(emptyProject(), 'f1', ops).errors).toEqual([]);
+  });
+
+  it('errors when doors exist but none is an exterior entrance door', () => {
+    // Divider door only (doors > 0 globally, zero exterior doors): error, not
+    // the legacy doorless warning.
+    expect(() => applyDesignOpsToProject(emptyProject(), 'f1', twoRoomOps(true, false)))
+      .toThrow(/no exterior entrance door \(no entrance door\): at least one room needs an exterior door/);
+    const validated = validateDesignOps(emptyProject(), 'f1', twoRoomOps(true, false));
+    expect(validated.errors.join(' ')).toMatch(/no entrance door/);
+  });
+
+  it('throws for a globally doorless design batch; furniture-only stays warning-only', () => {
+    expect(() => applyDesignOpsToProject(emptyProject(), 'f1', rectangleOps(false))).toThrow(/no doors: enclosed rooms have no openings/);
+    const legacy = applyDesignOpsToProject(emptyProject(), 'f1', rectangleOps(true)).project;
+    legacy.floors[0].doors = [];
+    const furnitureOnly = applyDesignOpsToProject(legacy, 'f1', [{ op: 'place_furniture', catalogId: 'sofa', x: 200, y: 150 }]);
+    expect(furnitureOnly.warnings!.join(' ')).toMatch(/no doors: enclosed rooms have no openings/);
+  });
+
+  it('warns instead of throwing for a furniture-only batch on a legacy unreachable plan', () => {
+    const connected = applyDesignOpsToProject(emptyProject(), 'f1', twoRoomOps(true)).project;
+    // Simulate a pre-gate legacy plan: drop the divider door directly.
+    const legacy = JSON.parse(JSON.stringify(connected)) as Project;
+    legacy.floors[0].doors = legacy.floors[0].doors.filter(d => d.wallId !== 'w5');
+
+    const furnitureOps: DesignOp[] = [{ op: 'place_furniture', catalogId: 'sofa', x: 200, y: 150 }];
+    const result = applyDesignOpsToProject(legacy, 'f1', furnitureOps);
+    expect(result.project.floors[0].furniture).toHaveLength(1);
+    expect(result.warnings!.join(' ')).toMatch(/unreachable room\(s\): Bedroom/);
+
+    const validated = validateDesignOps(legacy, 'f1', furnitureOps);
+    expect(validated.errors).toEqual([]);
+    expect(validated.warnings.join(' ')).toMatch(/unreachable room\(s\): Bedroom/);
+  });
+
+  it('passes an ensuite bathroom reachable only through the master bedroom', () => {
+    const ops: DesignOp[] = [
+      { op: 'create_wall', id: 'wN', start: { x: 0, y: 0 }, end: { x: 1000, y: 0 } },
+      { op: 'create_wall', id: 'wE', start: { x: 1000, y: 0 }, end: { x: 1000, y: 400 } },
+      { op: 'create_wall', id: 'wSB', start: { x: 1000, y: 400 }, end: { x: 700, y: 400 } },
+      { op: 'create_wall', id: 'wSM', start: { x: 700, y: 400 }, end: { x: 400, y: 400 } },
+      { op: 'create_wall', id: 'wSL', start: { x: 400, y: 400 }, end: { x: 0, y: 400 } },
+      { op: 'create_wall', id: 'wW', start: { x: 0, y: 400 }, end: { x: 0, y: 0 } },
+      { op: 'create_wall', id: 'wD1', start: { x: 400, y: 0 }, end: { x: 400, y: 400 } },
+      { op: 'create_wall', id: 'wD2', start: { x: 700, y: 0 }, end: { x: 700, y: 400 } },
+      { op: 'add_door', wallId: 'wSL', offsetCm: 200, widthCm: 100 },
+      { op: 'add_door', wallId: 'wD1', offsetCm: 200, widthCm: 90 },
+      { op: 'add_door', wallId: 'wD2', offsetCm: 200, widthCm: 80 },
+      { op: 'label_room', name: 'Living Room', anchor: { x: 200, y: 200 } },
+      { op: 'label_room', name: 'Master Bedroom', anchor: { x: 550, y: 200 } },
+      { op: 'label_room', name: 'Bathroom', anchor: { x: 850, y: 200 } },
+    ];
+    const result = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(result.rooms.map(r => r.name).sort()).toEqual(['Bathroom', 'Living Room', 'Master Bedroom']);
+    expect(result.warnings?.join(' ') ?? '').not.toMatch(/unreachable|no entrance door/);
+    expect(validateDesignOps(emptyProject(), 'f1', ops).errors).toEqual([]);
+  });
+
+  it('warns (not errors) on an oversized bathroom over 12 m2', () => {
+    const ops = labelledRectangleOps(500, 300, 'Bathroom');
+    const applied = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(applied.warnings!.join(' ')).toMatch(/oversized bathroom/);
+    const validated = validateDesignOps(emptyProject(), 'f1', ops);
+    expect(validated.errors).toEqual([]);
+    expect(validated.warnings.join(' ')).toMatch(/oversized bathroom/);
+  });
+
+  it('warns on aspect ratio over 3 for a bedroom', () => {
+    const ops = labelledRectangleOps(900, 250, 'Bedroom');
+    const applied = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(applied.warnings!.join(' ')).toMatch(/aspect ratio 3\.6 exceeds 3\.0/);
+  });
+
+  it('warns on an undersized bedroom under 6 m2', () => {
+    const applied = applyDesignOpsToProject(emptyProject(), 'f1', labelledRectangleOps(150, 300, 'Bedroom'));
+    expect(applied.warnings!.join(' ')).toMatch(/undersized bedroom/);
+  });
+
+  it('warns (not errors) when a dimension exceeds 1500cm', () => {
+    const applied = applyDesignOpsToProject(emptyProject(), 'f1', labelledRectangleOps(1600, 300, 'Living Room'));
+    expect(applied.warnings!.join(' ')).toMatch(/1500cm/);
+  });
+
+  it('warns on furniture footprint overlap, even with no enclosed rooms', () => {
+    const ops: DesignOp[] = [
+      { op: 'place_furniture', id: 's1', catalogId: 'sofa', x: 100, y: 100 },
+      { op: 'place_furniture', id: 's2', catalogId: 'sofa', x: 100, y: 100 },
+    ];
+    const applied = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(applied.warnings!.join(' ')).toMatch(/furniture overlap: "sofa" \(s1\) and "sofa" \(s2\) overlap 100%/);
+    const validated = validateDesignOps(emptyProject(), 'f1', ops);
+    expect(validated.errors).toEqual([]);
+    expect(validated.warnings.join(' ')).toMatch(/furniture overlap/);
+  });
+
+  it('passes a kitchen contained in its own room with appliances inside its walls', () => {
+    const ops: DesignOp[] = [
+      { op: 'create_wall', id: 'w1', start: { x: 0, y: 0 }, end: { x: 800, y: 0 } },
+      { op: 'create_wall', id: 'w2', start: { x: 800, y: 0 }, end: { x: 800, y: 400 } },
+      { op: 'create_wall', id: 'w3', start: { x: 800, y: 400 }, end: { x: 400, y: 400 } },
+      { op: 'create_wall', id: 'w4', start: { x: 0, y: 400 }, end: { x: 0, y: 0 } },
+      { op: 'create_wall', id: 'w5', start: { x: 400, y: 0 }, end: { x: 400, y: 400 } },
+      { op: 'create_wall', id: 'w6', start: { x: 400, y: 400 }, end: { x: 0, y: 400 } },
+      { op: 'add_door', wallId: 'w6', offsetCm: 200, widthCm: 100 },
+      { op: 'add_door', wallId: 'w5', offsetCm: 200, widthCm: 90 },
+      { op: 'label_room', name: 'Living Room', anchor: { x: 200, y: 200 } },
+      { op: 'label_room', name: 'Kitchen', anchor: { x: 600, y: 200 } },
+      { op: 'place_furniture', catalogId: 'counter', x: 500, y: 35 },
+      { op: 'place_furniture', catalogId: 'stove', x: 625, y: 35 },
+      { op: 'place_furniture', catalogId: 'fridge', x: 700, y: 35 },
+    ];
+    const result = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(result.rooms.map(r => r.name).sort()).toEqual(['Kitchen', 'Living Room']);
+    // All kitchen appliances sit inside the kitchen (x > 400 divider), none in the living room.
+    expect(result.project.floors[0].furniture).toHaveLength(3);
+    expect(result.project.floors[0].furniture.every(f => f.position.x > 400)).toBe(true);
+    expect(result.warnings?.join(' ') ?? '').not.toMatch(/overlap|unreachable/);
+    expect(validateDesignOps(emptyProject(), 'f1', ops).errors).toEqual([]);
   });
 });

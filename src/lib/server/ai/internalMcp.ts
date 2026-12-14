@@ -221,7 +221,7 @@ function parseOperations(args: Record<string, unknown>): { operations: DesignOp[
 }
 
 type DryRunResult =
-  | { ok: true; operations: DesignOp[]; changed: string[]; rooms: Array<{ id: string; name: string; areaM2: number }> }
+  | { ok: true; operations: DesignOp[]; changed: string[]; rooms: Array<{ id: string; name: string; areaM2: number }>; warnings?: string[] }
   | { ok: false; errors: string[]; operations?: DesignOp[] };
 
 function dryRun(snapshot: ProjectContext, operationsInput: unknown, argsForParser: Record<string, unknown>): DryRunResult {
@@ -235,6 +235,7 @@ function dryRun(snapshot: ProjectContext, operationsInput: unknown, argsForParse
       operations: parsed.operations,
       changed: Array.isArray(result?.changed) ? result.changed : [],
       rooms: Array.isArray(result?.rooms) ? result.rooms : [],
+      warnings: Array.isArray(result?.warnings) ? result.warnings : [],
     };
   } catch (error) {
     // Keep the parsed operations so validate_design can still run
@@ -417,7 +418,7 @@ function applyDesign(snapshot: ProjectContext, args: Record<string, unknown>): M
   const baseRevision =
     typeof providedRevision === 'string' && providedRevision ? providedRevision : snapshot.project.revision;
   return {
-    content: { ok: true, changed: result.changed, rooms: result.rooms },
+    content: { ok: true, changed: result.changed, rooms: result.rooms, ...(result.warnings?.length ? { warnings: result.warnings } : {}) },
     designBatch: { operations: result.operations, baseRevision, projectId: snapshot.project.id },
   };
 }

@@ -1,16 +1,21 @@
-import type { Door, Point, Project, Surface, SurfaceKind, Wall, Window } from '$lib/models/types';
+import type { Door, Floor, Point, Project, Surface, SurfaceKind, Wall, Window } from '$lib/models/types';
 import { SURFACE_KINDS } from '$lib/models/types';
 import type { ProjectContext } from '$lib/utils/projectContext';
-import { getCatalogItem } from '$lib/utils/furnitureCatalog';
+import { getCatalogItem, getFurnitureSize } from '$lib/utils/furnitureCatalog';
+import { detectOuterWalls } from '$lib/utils/outerWalls';
 import { readProject } from '$lib/utils/projectValidation';
 import { resolveRooms, resolveRoomGeometry } from '$lib/utils/roomDetection';
+import { buildSpatialGraph } from '$lib/utils/spatialGraph';
 
 /**
  * Native-editor design operations (centimetres, plan coordinates x right / y down).
  * `parseDesignOperations` is structural validation only (no project); `applyDesignOpsToProject`
  * applies a batch atomically to a named floor: a clone is mutated as an overlay, rooms are
  * re-derived, and the result must pass `readProject` (the same gate `applyAgentOps` uses)
- * before anything is returned.
+ * before anything is returned. After labels, a shared geometry gate
+ * (`assessDesignGeometry`) rejects enclosed rooms that are not reachable from an exterior
+ * door (connectivity errors) and warns on oversized/undersized/misshapen rooms and
+ * overlapping furniture; `validateDesignOps` surfaces the same gate via `applyDesignOpsToProject`.
  */
 export type DesignOp =
   | { op: 'create_wall'; id: string; start: Point; end: Point; thicknessCm?: number; heightCm?: number }
@@ -24,7 +29,10 @@ export type DesignOp =
   | { op: 'label_room'; name: string; roomId?: string; anchor?: { x: number; y: number } }
   | { op: 'remove_entity'; entity: 'wall' | 'door' | 'window' | 'furniture' | 'surface'; id: string };
 
-export class DesignOpError extends Error {}
+export class DesignOpError extends Error {
+  /** Non-fatal warnings gathered before a fatal error (e.g. dimension sanity), when present. */
+  warnings?: string[];
+}
 
 const MAX_COORD = 100000;
 const MAX_OPS = 300;
@@ -378,6 +386,130 @@ function generatedId(op: DesignOp, index: number, used: Set<string>): string {
   return `${base}-${n}`;
 }
 
+/** Legacy validateDesignOps warning for globally doorless plans (kept verbatim). */
+const NO_DOORS_WARNING = 'no doors: enclosed rooms have no openings; accessibility via the door graph may fail';
+const NO_ENTRANCE_DOOR_ERROR = 'no exterior entrance door (no entrance door): at least one room needs an exterior door';
+
+/**
+ * Whether a batch changes the plan's wall/door structure. Connectivity
+ * failures are ERRORS only for design-changing batches; furniture/move and
+ * label-only batches on a legacy unreachable plan get WARNINGS instead, so
+ * they are not blocked by pre-existing disconnected rooms.
+ */
+function isDesignChangingBatch(ops: DesignOp[]): boolean {
+  return ops.some(op =>
+    op.op === 'create_wall' || op.op === 'update_wall' || op.op === 'add_door' ||
+    (op.op === 'remove_entity' && (op.entity === 'wall' || op.entity === 'door')));
+}
+
+/**
+ * Shared post-apply geometry gate, run on the overlay floor after rooms are
+ * refreshed and labels applied (and therefore in both `applyDesignOpsToProject`
+ * and, through it, `validateDesignOps`).
+ *
+ * Reachability is MULTI-SOURCE: `graph.entranceReachableRoomIds` seeds every
+ * room with an exterior door, so duplex/dual-entrance designs pass and an
+ * ensuite reachable only through the master bedroom is fine. Skipped when
+ * there are no enclosed rooms, when the floor has no doors at all (legacy
+ * no-doors warning instead), and for `floorOpening` rooms. Dimension sanity
+ * and furniture overlap are WARNINGS only, never errors.
+ */
+function assessDesignGeometry(floor: Floor, designChanging: boolean): { errors: string[]; warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const failConnectivity = (message: string) => {
+    if (designChanging) errors.push(message);
+    else warnings.push(message);
+  };
+
+  const faces = resolveRoomGeometry(floor, floor.rooms).filter(face => !face.room.floorOpening);
+  if (faces.length > 0) {
+    const graph = buildSpatialGraph(faces, floor.walls, floor.doors ?? [], [...detectOuterWalls(floor.walls)], false);
+    if ((floor.doors ?? []).length === 0) {
+      // Globally doorless: a design-changing batch that encloses rooms without
+      // any door is an error (live evidence: models omit openings entirely);
+      // furniture/label-only batches on legacy doorless plans keep the warning.
+      if (designChanging) errors.push(NO_DOORS_WARNING);
+      else warnings.push(NO_DOORS_WARNING);
+    } else if (graph.entranceRoomIds.length === 0) {
+      failConnectivity(NO_ENTRANCE_DOOR_ERROR);
+    } else {
+      const reachable = new Set(graph.entranceReachableRoomIds);
+      const unreachable = graph.rooms.filter(room => !reachable.has(room.id));
+      if (unreachable.length > 0) {
+        failConnectivity(
+          `unreachable room(s): ${unreachable.map(room => `${room.name} (${room.id})`).join(', ')} — every enclosed room must be reachable from an entrance door through door openings (add doors on shared walls)`,
+        );
+      }
+    }
+
+    for (const { room, polygon } of faces) {
+      if (polygon.length < 3) continue;
+      const widthCm = Math.max(...polygon.map(p => p.x)) - Math.min(...polygon.map(p => p.x));
+      const depthCm = Math.max(...polygon.map(p => p.y)) - Math.min(...polygon.map(p => p.y));
+      const longDim = Math.max(widthCm, depthCm);
+      const shortDim = Math.min(widthCm, depthCm);
+      const label = `${room.name} (${room.id})`;
+      if (longDim > 1500 || room.area > 60) {
+        warnings.push(`room "${label}" is oversized: ${Math.round(widthCm)}x${Math.round(depthCm)}cm, ${room.area}m2 — keep dimensions <=1500cm and area <=60m2`);
+      }
+      const lower = room.name.toLowerCase();
+      const isBathroom = lower.includes('bath');
+      const isBedroom = lower.includes('bedroom');
+      const isKitchen = lower.includes('kitchen');
+      if ((isBedroom || isBathroom || isKitchen) && shortDim > 0 && longDim / shortDim > 3) {
+        warnings.push(`room "${label}" aspect ratio ${(longDim / shortDim).toFixed(1)} exceeds 3.0 for bedroom/bathroom/kitchen rooms`);
+      }
+      if (isBathroom && room.area > 12) {
+        warnings.push(`oversized bathroom: room "${label}" area ${room.area}m2 exceeds 12m2`);
+      }
+      if (isBedroom && room.area < 6) {
+        warnings.push(`undersized bedroom: room "${label}" area ${room.area}m2 is below 6m2`);
+      }
+    }
+  }
+
+  warnings.push(...furnitureOverlapWarnings(floor.furniture ?? []));
+  return { errors, warnings };
+}
+
+/**
+ * Pairwise footprint overlap >10% of the smaller item, as a warning listing the
+ * catalog ids. Exact AABBs are only used when both rotations are multiples of
+ * 90 degrees (within 1e-6); pairs at other angles are skipped.
+ */
+function furnitureOverlapWarnings(furniture: Floor['furniture']): string[] {
+  const warnings: string[] = [];
+  const isAxisAligned = (deg: number): boolean => {
+    const n = normalizeRotation(deg);
+    return [0, 90, 180, 270].some(a => Math.abs(n - a) < 1e-6);
+  };
+  const boxes = furniture.map(item => {
+    const { width, depth } = getFurnitureSize(item);
+    const rot = normalizeRotation(item.rotation ?? 0);
+    const swapped = Math.abs(rot - 90) < 1e-6 || Math.abs(rot - 270) < 1e-6;
+    const w = swapped ? depth : width;
+    const d = swapped ? width : depth;
+    return { item, w, d, area: w * d, axisAligned: isAxisAligned(item.rotation ?? 0) };
+  });
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (!a.axisAligned || !b.axisAligned) continue;
+      const overlapW = Math.min(a.item.position.x + a.w / 2, b.item.position.x + b.w / 2) - Math.max(a.item.position.x - a.w / 2, b.item.position.x - b.w / 2);
+      const overlapD = Math.min(a.item.position.y + a.d / 2, b.item.position.y + b.d / 2) - Math.max(a.item.position.y - a.d / 2, b.item.position.y - b.d / 2);
+      if (overlapW <= 0 || overlapD <= 0) continue;
+      const overlap = overlapW * overlapD;
+      const smaller = Math.min(a.area, b.area);
+      if (smaller <= 0 || overlap <= 0.1 * smaller) continue;
+      warnings.push(
+        `furniture overlap: "${a.item.catalogId}" (${a.item.id}) and "${b.item.catalogId}" (${b.item.id}) overlap ${Math.round((overlap / smaller) * 100)}% of the smaller footprint (threshold 10%)`,
+      );
+    }
+  }
+  return warnings;
+}
+
 export function applyDesignOpsToProject(
   project: Project,
   floorId: string,
@@ -563,8 +695,12 @@ export function applyDesignOpsToProject(
 
   // label_room runs last, against the refreshed room faces. A miss is a
   // warning, not a failure: the label is skipped and the batch still applies.
+  // Multiple labels resolving to the SAME enclosed room is an error: it means
+  // the model labelled rooms it never partitioned with interior walls.
+  const labelErrors: string[] = [];
   if (deferredLabels.length) {
     const faces = resolveRoomGeometry(floor, floor.rooms);
+    const labelledRoomIds = new Map<string, string>();
     for (const { op, index } of deferredLabels) {
       const where = `operation ${index + 1} (label_room)`;
       const face = op.roomId !== undefined
@@ -581,9 +717,30 @@ export function applyDesignOpsToProject(
         warnings.push(`${where}: label_room: room id "${face.room.id}" not found — label "${op.name}" skipped`);
         continue;
       }
+      const priorLabel = labelledRoomIds.get(room.id);
+      if (priorLabel !== undefined) {
+        labelErrors.push(`${where}: duplicate label for the same enclosed room ("${priorLabel}" and "${op.name}") — add interior walls to separate the rooms, or keep one label per enclosed room`);
+        continue;
+      }
+      labelledRoomIds.set(room.id, op.name);
       room.name = op.name;
       changed.push(room.id);
     }
+  }
+
+  // Shared geometry gate on the overlay result (see assessDesignGeometry):
+  // for design-changing batches, connectivity errors reject the whole batch so
+  // the caller can self-correct in-turn; for furniture/label-only batches on a
+  // legacy disconnected plan they downgrade to warnings (returned below).
+  // Dimension/furniture issues are always warnings. Warnings are attached to
+  // the thrown error so validateDesignOps can still return them.
+  const geometry = assessDesignGeometry(floor, isDesignChangingBatch(ops));
+  warnings.push(...geometry.warnings);
+  const allGeometryErrors = [...labelErrors, ...geometry.errors];
+  if (allGeometryErrors.length > 0) {
+    const error = new DesignOpError(allGeometryErrors.join('; '));
+    error.warnings = [...warnings];
+    throw error;
   }
 
   clone.updatedAt = new Date();
@@ -604,17 +761,20 @@ export function applyDesignOpsToProject(
 
 export function validateDesignOps(project: Project, floorId: string, ops: DesignOp[]): { errors: string[]; warnings: string[] } {
   try {
+    // applyDesignOpsToProject runs the shared assessDesignGeometry gate, so
+    // connectivity failures (no exterior entrance door / unreachable rooms)
+    // surface here as errors for design-changing batches (warnings only for
+    // furniture/label-only batches), and dimension/furniture issues as warnings.
     const { project: result, warnings: applyWarnings } = applyDesignOpsToProject(project, floorId, ops);
     const floor = result.floors.find(f => f.id === floorId);
     const warnings: string[] = [...(applyWarnings ?? [])];
     if (floor && floor.walls.length > 0 && floor.rooms.length === 0) {
       warnings.push('no enclosed room detected');
-    } else if (floor && floor.rooms.length > 0 && floor.doors.length === 0) {
-      warnings.push('no doors: enclosed rooms have no openings; accessibility via the door graph may fail');
     }
     return { errors: [], warnings };
   } catch (error) {
-    return { errors: [error instanceof Error ? error.message : String(error)], warnings: [] };
+    const warnings = error instanceof DesignOpError ? [...(error.warnings ?? [])] : [];
+    return { errors: [error instanceof Error ? error.message : String(error)], warnings };
   }
 }
 

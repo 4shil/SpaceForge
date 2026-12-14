@@ -8,7 +8,7 @@ const COOKIE = 'spaceforge_ai_session';
 const sessions = new Map<string, { config: AiSessionConfig | null; touched: number; activeRequests: number; requestTimes: number[] }>();
 const SESSION_TTL = 1000 * 60 * 60 * 24;
 const SESSION_LIMIT = 1000;
-const defaults: Omit<AiSessionConfig, 'provider' | 'baseUrl' | 'model' | 'apiKey'> = { timeoutMs: 180_000, maxOutputTokens: 8192, maxToolCalls: 8, maxIterations: 4, usageBudgetTokens: null };
+const defaults: Omit<AiSessionConfig, 'provider' | 'baseUrl' | 'model' | 'apiKey'> = { timeoutMs: 180_000, maxOutputTokens: 8192, maxToolCalls: 12, maxIterations: 6, usageBudgetTokens: null };
 
 function prune() {
   const now = Date.now();

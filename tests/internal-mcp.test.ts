@@ -277,11 +277,12 @@ describe('internal designer MCP', () => {
     expect(unenclosed.rooms).toEqual([]);
 
     const doorless = asRecord((await mcp.callTool('validate_design', { operations: ROOM_OPS.slice(0, 4) })).content);
-    expect(doorless.valid).toBe(true);
-    expect(doorless.warnings).toContain(
+    // Doorless design-changing batches are errors (live evidence: models omit openings).
+    expect(doorless.valid).toBe(false);
+    expect(doorless.errors).toContain(
       'no doors: enclosed rooms have no openings; accessibility via the door graph may fail',
     );
-    expect((doorless.rooms as any[]).length).toBeGreaterThanOrEqual(1);
+    expect(doorless.rooms).toEqual([]);
 
     // Errors from the dry-run and validateDesignOps are the same message, deduped to one.
     const invalid = asRecord(
