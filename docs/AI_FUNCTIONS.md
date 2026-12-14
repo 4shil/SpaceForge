@@ -11,6 +11,8 @@
 > prose must state metres (`src/lib/server/ai/instructions.ts:14`). A `LayoutCandidate` is
 > `version: 2` (`src/lib/models/layoutCandidate.ts:51-80`).
 
+> **Superseded in part (feat/internal-mcp-designer):** the chat assistant no longer uses `submit_requirements`, the 12 read tools, or the 11-file knowledge loader. It now uses the internal MCP designer (`src/lib/server/ai/internalMcp.ts`, 6 tools, single-batch `apply_design`) driven by root `INSTRUCTIONS.md`. The local `services/floorplan-ml` service was removed (external-AI extraction only; `mode:'ml'` now returns 400). Sections 4–6 (§5 tools, §6 knowledge) and §9 (ML service) below describe the PREVIOUS architecture and are kept as history; §7 (solver) remains for the manual Generate tab only.
+
 ---
 
 ## Table of contents

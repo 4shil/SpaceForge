@@ -1,13 +1,10 @@
 import type { RequestHandler } from './$types';
-import type { LayoutCandidate } from '$lib/models/layoutCandidate';
-import { validateScannedCandidate } from '$lib/utils/layoutTransactions';
 import { extractLayoutCandidateWithVision } from '$lib/server/ai/extractPlanFromVision';
 import { acquireAiRequest, getAiSession } from '$lib/server/ai/session';
 
 const MAX_BODY_BYTES = 7_500_000;
 const MAX_IMAGE_BYTES = 5_000_000;
-const ML_TIMEOUT_MS = 30_000;
-const DEFAULT_ML_URL = 'http://127.0.0.1:8001';
+// External-AI-only extraction: the local floorplan-ml service was removed (see docs/AI_FUNCTIONS.md §9 history).
 
 const jsonResponse = (payload: unknown, status = 200) =>
   new Response(JSON.stringify(payload), {
@@ -101,7 +98,8 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
   const projectId = typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim() : 'project';
   const floorId = typeof body.floorId === 'string' && body.floorId.trim() ? body.floorId.trim() : 'floor';
   const baseRevision = typeof body.baseRevision === 'string' ? body.baseRevision : '';
-  const mode = body.mode === 'ai' || body.mode === 'ml' ? body.mode : 'auto';
+  const mode = body.mode === 'ai' ? 'ai' : 'auto';
+  if (body.mode === 'ml') return errorResponse('Local ML extraction was removed. Configure a provider in Settings → AI and use AI extraction.', 400);
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 800) : '';
 
   const session = getAiSession(cookies, url.protocol === 'https:');
@@ -143,72 +141,6 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
     }
   }
 
-  const mlBaseUrl = (process.env.SPACEFORGE_FLOORPLAN_ML_URL?.trim() || DEFAULT_ML_URL).replace(/\/+$/, '');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ML_TIMEOUT_MS);
+  return errorResponse('Configure an AI provider, model, and API key in Settings → AI first.', 400);
 
-  let mlResponse: Response;
-  try {
-    mlResponse = await fetch(`${mlBaseUrl}/extract-plan`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        imageBase64: image.base64,
-        mimeType: image.mimeType,
-        widthPx: 0,
-        heightPx: 0,
-        referenceWidthCm: Math.round(referenceWidthCm),
-        wallThicknessCm: Math.round(wallThicknessCm),
-        projectId,
-        floorId,
-        baseRevision,
-      }),
-    });
-  } catch (cause) {
-    clearTimeout(timer);
-    if (cause instanceof Error && cause.name === 'AbortError') {
-      return errorResponse('Local ML floor plan extraction timed out.', 504);
-    }
-    return errorResponse(
-      `Local ML service is unreachable at ${mlBaseUrl}. Start services/floorplan-ml/server.py first.`,
-      503,
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-
-  let payload: any;
-  try {
-    payload = await mlResponse.json();
-  } catch {
-    return errorResponse('Local ML service returned an invalid response.', 502);
-  }
-
-  if (!mlResponse.ok) {
-    return errorResponse(
-      typeof payload?.detail === 'string' ? payload.detail : typeof payload?.error === 'string' ? payload.error : 'Local ML extraction failed.',
-      mlResponse.status >= 400 && mlResponse.status < 600 ? mlResponse.status : 502,
-    );
-  }
-
-  const candidate = payload?.candidate as LayoutCandidate | undefined;
-  if (!candidate || typeof candidate !== 'object') {
-    return errorResponse('Local ML service did not return a LayoutCandidate.', 502);
-  }
-
-  try {
-    validateScannedCandidate(candidate);
-  } catch (cause) {
-    return errorResponse('Extracted plan failed geometric validation.', 422, {
-      validationErrors: [cause instanceof Error ? cause.message : 'Invalid candidate geometry.'],
-      diagnostics: Array.isArray(payload?.diagnostics) ? payload.diagnostics : [],
-    });
-  }
-
-  return jsonResponse({
-    candidate,
-    modelSource: typeof payload?.modelSource === 'string' ? payload.modelSource : 'local-ml',
-    diagnostics: Array.isArray(payload?.diagnostics) ? payload.diagnostics : [],
-  });
 };

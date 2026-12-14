@@ -296,3 +296,28 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
 - [x] Verification: `npm run check` 0 errors; `npm test` 2,205 tests / 230 files passed;
   production build passed; browser generation spec 1/1. No push/PR per user instruction
   (branch remains local; PR #13 from earlier commits untouched).
+
+### Internal MCP designer (feat/internal-mcp-designer, local)
+
+- [x] Direct AI-authored geometry: internal in-process MCP host (6 tools:
+  get_capabilities/get_scene/get_assets/apply_design/validate_design/get_screenshot-stub)
+  in `src/lib/server/ai/internalMcp.ts`; chat loop translates provider function calls to MCP,
+  breaks after one successful apply_design batch (one undo step, revision-checked client apply
+  via `designCommands` + `readProject` gate). JSON-text batch fallback retained.
+- [x] Single root `INSTRUCTIONS.md` designer prompt (372 lines) replaces the 11-file knowledge
+  loader and legacy instructions in the chat path; old 12 tools + submit_requirements removed
+  from chat (manual Generate/solver flow kept isolated). Local ML service deleted
+  (external-AI extraction only; start scripts simplified).
+- [x] Output/timeout bounds raised for reasoning models (32768+/600s in live test config;
+  validation caps 65536/600s) after live diagnosis: hidden reasoning deltas consumed the old
+  8192 cap before tool calls completed.
+- [x] Live tests (7-call budget exhausted, all via local SubQ proxy): complete-house prompt
+  SUCCEEDED through the app (1 apply_design, 72 ops, 8 derived rooms all reachable — verified
+  by offline re-apply); kitchen diagnostic emitted a valid tool call via direct proxy;
+  L-shaped prompt timed out twice client-side (no captured design); villa + Kerala prompts
+  NOT run (budget). No further live calls made.
+- [x] Offline: targeted suites green (internal-mcp 17, design-commands 21, scene-screenshot 16,
+  spatial-context, security bounds updated); browser assistant spec passes after repairing
+  pre-existing PR#12 flow drift (Connect-API step, Prompt Only mode, panel auto-open race).
+  Independent QA verdict was BLOCK on the two-batch workflow; resolved by enforcing
+  single-batch end-to-end. Remaining QA minors documented in PR description.
