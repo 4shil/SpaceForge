@@ -39,9 +39,9 @@ async function* openAiCompatibleStream(config: AiSessionConfig, messages: ChatMe
           body: JSON.stringify({
             model: config.model,
             messages,
-            max_tokens: config.provider === 'subq' ? Math.min(Math.max(config.maxOutputTokens, 4096), 8192) : config.maxOutputTokens,
+            max_tokens: config.maxOutputTokens,
             stream: true,
-            ...(config.provider === 'subq' ? { reasoning_effort: 'low' } : {}),
+            ...((config.provider === 'subq' || config.model.toLowerCase().includes('subq')) ? { reasoning_effort: 'low' } : {}),
             ...(config.provider === 'openai' || config.provider === 'openrouter' ? { stream_options: { include_usage: true } } : {}),
             ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
           }),

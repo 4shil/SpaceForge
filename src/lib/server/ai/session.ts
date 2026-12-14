@@ -93,7 +93,7 @@ export function validateAiConfig(value: unknown): AiSessionConfig {
     return raw;
   };
   const usageBudgetTokens = input.usageBudgetTokens === null || input.usageBudgetTokens === undefined || input.usageBudgetTokens === '' ? null : boundedInt('usageBudgetTokens', 20_000, 100, 1_000_000);
-  return { provider, baseUrl, model, apiKey, timeoutMs: boundedInt('timeoutMs', defaults.timeoutMs, 5_000, 180_000), maxOutputTokens: boundedInt('maxOutputTokens', defaults.maxOutputTokens, 64, 8192), maxToolCalls: boundedInt('maxToolCalls', defaults.maxToolCalls, 0, 20), maxIterations: boundedInt('maxIterations', defaults.maxIterations, 1, 8), usageBudgetTokens };
+  return { provider, baseUrl, model, apiKey, timeoutMs: boundedInt('timeoutMs', defaults.timeoutMs, 5_000, 600_000), maxOutputTokens: boundedInt('maxOutputTokens', defaults.maxOutputTokens, 64, 65536), maxToolCalls: boundedInt('maxToolCalls', defaults.maxToolCalls, 0, 20), maxIterations: boundedInt('maxIterations', defaults.maxIterations, 1, 8), usageBudgetTokens };
 }
 
 export function providerCapabilities(provider: ProviderKind) {

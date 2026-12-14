@@ -21,7 +21,8 @@ describe('SpaceForge AI server settings', () => {
   it('bounds timeout, output tokens, calls, iterations and usage budgets', () => {
     const input = { provider: 'openai', baseUrl: '', model: 'model-id', apiKey: 'secret', timeoutMs: 60_000, maxOutputTokens: 512, maxToolCalls: 5, maxIterations: 3 };
     expect(() => validateAiConfig({ ...input, maxIterations: 100 })).toThrow('maxIterations');
-    expect(() => validateAiConfig({ ...input, maxOutputTokens: 10_000 })).toThrow('maxOutputTokens');
+    expect(() => validateAiConfig({ ...input, maxOutputTokens: 70_000 })).toThrow('maxOutputTokens');
+    expect(validateAiConfig({ ...input, maxOutputTokens: 32_768 }).maxOutputTokens).toBe(32_768);
     expect(() => validateAiConfig({ ...input, usageBudgetTokens: 10 })).toThrow('usageBudgetTokens');
   });
 

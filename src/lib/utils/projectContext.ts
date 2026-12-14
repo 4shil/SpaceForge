@@ -10,10 +10,13 @@ export interface ProjectContext {
   schemaVersion: 1;
   project: { id: string; name: string; updatedAt: string; revision: string; units: 'cm'; coordinateSystem: 'plan-xy-centimetres-x-right-y-down'; activeFloorId: string; activeFloorName: string; plotBoundaryCm: null; buildingEnvelopeCm: { minX: number; minY: number; maxX: number; maxY: number } | null; northOrientationDegrees: number | null };
   rooms: SpatialGraph['rooms'];
-  walls: Array<{ id: string; start: { x: number; y: number }; end: { x: number; y: number }; lengthCm: number; thicknessCm: number; heightCm: number; roomIds: string[]; exterior: boolean; curved: boolean }>;
-  doors: Array<{ id: string; wallId: string; position: number; widthCm: number; type: string }>;
-  windows: Array<{ id: string; wallId: string; position: number; widthCm: number; heightCm: number; sillHeightCm: number }>;
-  furniture: Array<{ id: string; catalogId: string; positionCm: { x: number; y: number }; rotationDegrees: number; dimensionsCm: { width: number; depth: number; height: number }; boundingBoxCm: { minX: number; minY: number; maxX: number; maxY: number }; roomId: string | null }>;
+  // Fidelity fields (curvePoint, door height/swing/flip, window type, furniture scale/color/elevation)
+  // are optional in the interface so older fixtures/hand-built contexts still typecheck;
+  // createProjectContext always populates them.
+  walls: Array<{ id: string; start: { x: number; y: number }; end: { x: number; y: number }; lengthCm: number; thicknessCm: number; heightCm: number; roomIds: string[]; exterior: boolean; curved: boolean; curvePoint?: { x: number; y: number } | null }>;
+  doors: Array<{ id: string; wallId: string; position: number; widthCm: number; type: string; heightCm?: number; swingDirection?: string; flipSide?: boolean }>;
+  windows: Array<{ id: string; wallId: string; position: number; widthCm: number; heightCm: number; sillHeightCm: number; type?: string }>;
+  furniture: Array<{ id: string; catalogId: string; positionCm: { x: number; y: number }; rotationDegrees: number; dimensionsCm: { width: number; depth: number; height: number }; boundingBoxCm: { minX: number; minY: number; maxX: number; maxY: number }; roomId: string | null; scale?: { x: number; y: number; z: number }; color?: string; elevation?: number }>;
   graph: SpatialGraph;
   requirements: unknown;
   selection: { elementId: string | null; elementIds: string[]; roomId: string | null; mode: string };
@@ -53,11 +56,17 @@ export function createProjectContext(project: Project | null, floor: Floor | nul
   const walls = floor.walls.map((wall: Wall) => ({
     id: wall.id, start: wall.start, end: wall.end, lengthCm: Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y),
     thicknessCm: wall.thickness, heightCm: wall.height, roomIds: resolved.filter(({ room }) => room.walls.includes(wall.id)).map(({ room }) => room.id),
-    exterior: rawExterior.has(wall.id), curved: !!wall.curvePoint,
+    exterior: rawExterior.has(wall.id), curved: !!wall.curvePoint, curvePoint: wall.curvePoint ? { x: wall.curvePoint.x, y: wall.curvePoint.y } : null,
   }));
   const furniture = floor.furniture.map(item => {
     const { size, bounds } = furnitureBounds(item);
-    return { id: item.id, catalogId: item.catalogId, positionCm: item.position, rotationDegrees: item.rotation, dimensionsCm: size, boundingBoxCm: bounds, roomId: roomForFurniture(item, graph) };
+    return {
+      id: item.id, catalogId: item.catalogId, positionCm: item.position, rotationDegrees: item.rotation,
+      dimensionsCm: size, boundingBoxCm: bounds, roomId: roomForFurniture(item, graph),
+      scale: item.scale ? { ...item.scale } : { x: 1, y: 1, z: 1 },
+      ...(item.color !== undefined ? { color: item.color } : {}),
+      ...(item.elevation !== undefined ? { elevation: item.elevation } : {}),
+    };
   });
   const allPoints = resolved.flatMap(face => face.polygon);
   const buildingEnvelopeCm = allPoints.length ? { minX: Math.min(...allPoints.map(p => p.x)), minY: Math.min(...allPoints.map(p => p.y)), maxX: Math.max(...allPoints.map(p => p.x)), maxY: Math.max(...allPoints.map(p => p.y)) } : null;
@@ -67,8 +76,8 @@ export function createProjectContext(project: Project | null, floor: Floor | nul
   return {
     schemaVersion: 1,
     project: { id: project.id, name: project.name, updatedAt: project.updatedAt instanceof Date ? project.updatedAt.toISOString() : String(project.updatedAt ?? ''), revision, units: 'cm', coordinateSystem: 'plan-xy-centimetres-x-right-y-down', activeFloorId: floor.id, activeFloorName: floor.name, plotBoundaryCm: null, buildingEnvelopeCm, northOrientationDegrees: project.designRequirements?.aiUnderstanding?.northOrientationDegrees.value ?? (({ north: 0, east: 90, south: 180, west: 270 } as Record<string, number>)[project.designRequirements?.orientation ?? ''] ?? null) },
-    rooms: graph.rooms, walls, doors: floor.doors.map(({ id, wallId, position, width, type }) => ({ id, wallId, position, widthCm: width, type })),
-    windows: floor.windows.map(({ id, wallId, position, width, height, sillHeight }) => ({ id, wallId, position, widthCm: width, heightCm: height, sillHeightCm: sillHeight })), furniture, graph,
+    rooms: graph.rooms, walls, doors: floor.doors.map(({ id, wallId, position, width, height, type, swingDirection, flipSide }) => ({ id, wallId, position, widthCm: width, type, heightCm: height, swingDirection, flipSide })),
+    windows: floor.windows.map(({ id, wallId, position, width, height, sillHeight, type }) => ({ id, wallId, position, widthCm: width, heightCm: height, sillHeightCm: sillHeight, type })), furniture, graph,
     requirements: project.designRequirements ? { wizardBrief: project.designRequirements, aiUnderstanding: project.designRequirements.aiUnderstanding ?? null } : null,
     selection: { elementId: get(selectedElementId), elementIds: [...get(selectedElementIds)], roomId: get(selectedRoomId), mode: get(selectedTool) },
     history: { descriptions: history.entries.slice(-8).map(entry => entry.description), currentIndex: history.currentIndex },

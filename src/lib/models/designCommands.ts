@@ -1,0 +1,492 @@
+import type { Door, Point, Project, Wall, Window } from '$lib/models/types';
+import type { ProjectContext } from '$lib/utils/projectContext';
+import { getCatalogItem } from '$lib/utils/furnitureCatalog';
+import { readProject } from '$lib/utils/projectValidation';
+import { resolveRooms } from '$lib/utils/roomDetection';
+
+/**
+ * Native-editor design operations (centimetres, plan coordinates x right / y down).
+ * `parseDesignOperations` is structural validation only (no project); `applyDesignOpsToProject`
+ * applies a batch atomically to a named floor: a clone is mutated as an overlay, rooms are
+ * re-derived, and the result must pass `readProject` (the same gate `applyAgentOps` uses)
+ * before anything is returned.
+ */
+export type DesignOp =
+  | { op: 'create_wall'; id: string; start: Point; end: Point; thicknessCm?: number; heightCm?: number }
+  | { op: 'update_wall'; id: string; start?: Point; end?: Point; thicknessCm?: number; heightCm?: number }
+  | { op: 'add_door'; id?: string; wallId: string; offsetCm?: number; position?: number; widthCm?: number; type?: string }
+  | { op: 'add_window'; id?: string; wallId: string; offsetCm?: number; position?: number; widthCm?: number; heightCm?: number; sillHeightCm?: number; type?: string }
+  | { op: 'place_furniture'; id?: string; catalogId: string; x: number; y: number; rotationDeg?: number; scale?: number; widthCm?: number; depthCm?: number }
+  | { op: 'move_furniture'; id: string; x?: number; y?: number; rotationDeg?: number; scale?: number }
+  | { op: 'remove_entity'; entity: 'wall' | 'door' | 'window' | 'furniture'; id: string };
+
+export class DesignOpError extends Error {}
+
+const MAX_COORD = 100000;
+const MAX_OPS = 300;
+const DOOR_TYPES: Door['type'][] = ['single', 'double', 'sliding', 'french', 'pocket', 'bifold', 'opening', 'garage'];
+const WINDOW_TYPES: Window['type'][] = ['standard', 'fixed', 'casement', 'sliding', 'bay'];
+
+// Per-type defaults copied from src/lib/stores/project.ts addDoor (lines 391-406)
+// and addWindow (lines 413-426); wall defaults from addWall (line 375).
+const DOOR_DEFAULTS: Record<Door['type'], { width: number; height: number }> = {
+  single: { width: 90, height: 210 },
+  double: { width: 150, height: 210 },
+  sliding: { width: 180, height: 210 },
+  french: { width: 150, height: 210 },
+  pocket: { width: 90, height: 210 },
+  bifold: { width: 180, height: 210 },
+  opening: { width: 100, height: 210 },
+  garage: { width: 240, height: 210 },
+};
+const WINDOW_DEFAULTS: Record<Window['type'], { width: number; height: number }> = {
+  standard: { width: 120, height: 120 },
+  fixed: { width: 100, height: 100 },
+  casement: { width: 80, height: 130 },
+  sliding: { width: 180, height: 120 },
+  bay: { width: 200, height: 150 },
+};
+
+// ---------------------------------------------------------------------------
+// Structural parsing (no project involved)
+// ---------------------------------------------------------------------------
+
+type Rec = Record<string, unknown>;
+const isRecord = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v);
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function parsePoint(value: unknown, field: string, where: string, errors: string[]): Point | undefined {
+  let x: unknown, y: unknown;
+  if (Array.isArray(value)) {
+    if (value.length !== 2) { errors.push(`${where}: ${field} must be a {x, y} point or [x, y] tuple`); return; }
+    [x, y] = value;
+  } else if (isRecord(value)) {
+    x = value.x; y = value.y;
+  } else {
+    errors.push(`${where}: ${field} must be a {x, y} point or [x, y] tuple`);
+    return;
+  }
+  if (!isFiniteNumber(x)) { errors.push(`${where}: ${field}.x must be a finite number`); return; }
+  if (!isFiniteNumber(y)) { errors.push(`${where}: ${field}.y must be a finite number`); return; }
+  let ok = true;
+  if (x < -MAX_COORD || x > MAX_COORD) { errors.push(`${where}: ${field}.x must be within [-${MAX_COORD}, ${MAX_COORD}]`); ok = false; }
+  if (y < -MAX_COORD || y > MAX_COORD) { errors.push(`${where}: ${field}.y must be within [-${MAX_COORD}, ${MAX_COORD}]`); ok = false; }
+  return ok ? { x, y } : undefined;
+}
+
+function pointField(obj: Rec, key: string, where: string, errors: string[], required: boolean): Point | undefined {
+  const value = obj[key];
+  if (value === undefined) {
+    if (required) errors.push(`${where}: ${key} is required`);
+    return;
+  }
+  return parsePoint(value, key, where, errors);
+}
+
+function stringField(obj: Rec, key: string, where: string, errors: string[], opts: { required?: boolean; max?: number } = {}): string | undefined {
+  const value = obj[key];
+  if (value === undefined) {
+    if (opts.required) errors.push(`${where}: ${key} is required`);
+    return;
+  }
+  if (typeof value !== 'string' || !value.trim() || (opts.max !== undefined && value.length > opts.max)) {
+    errors.push(`${where}: ${key} must be a non-empty string${opts.max !== undefined ? ` of at most ${opts.max} characters` : ''}`);
+    return;
+  }
+  return value;
+}
+
+function numberField(obj: Rec, key: string, where: string, errors: string[], opts: {
+  required?: boolean; min?: number; max?: number; exclusiveMin?: boolean; rangeMessage?: string;
+} = {}): number | undefined {
+  const value = obj[key];
+  if (value === undefined) {
+    if (opts.required) errors.push(`${where}: ${key} is required`);
+    return;
+  }
+  if (!isFiniteNumber(value)) { errors.push(`${where}: ${key} must be a finite number`); return; }
+  const below = opts.min !== undefined && (opts.exclusiveMin ? value <= opts.min : value < opts.min);
+  const above = opts.max !== undefined && value > opts.max;
+  if (below || above) {
+    errors.push(`${where}: ${opts.rangeMessage ?? `${key} is out of range`}`);
+    return;
+  }
+  return value;
+}
+
+const coordOpts = (key: string) => ({ min: -MAX_COORD, max: MAX_COORD, rangeMessage: `${key} must be within [-${MAX_COORD}, ${MAX_COORD}]` });
+
+export function parseDesignOperations(input: unknown): { operations: DesignOp[] | null; errors: string[] } {
+  const errors: string[] = [];
+  if (!Array.isArray(input)) return { operations: null, errors: ['input must be an array of operations'] };
+  if (input.length < 1) return { operations: null, errors: ['input must contain at least one operation'] };
+  if (input.length > MAX_OPS) errors.push(`input must contain at most ${MAX_OPS} operations (got ${input.length})`);
+
+  const operations: DesignOp[] = [];
+  const createWallIds = new Map<string, number>();
+
+  input.forEach((raw, i) => {
+    const where = `operation ${i + 1}`;
+    const before = errors.length;
+    if (!isRecord(raw)) { errors.push(`${where}: must be an object`); return; }
+    const opName = raw.op;
+    if (typeof opName !== 'string' || !opName) { errors.push(`${where}: op must be a string`); return; }
+
+    switch (opName) {
+      case 'create_wall': {
+        const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
+        if (id !== undefined) {
+          const first = createWallIds.get(id);
+          if (first !== undefined) errors.push(`${where}: duplicate create_wall id "${id}" (first used in operation ${first + 1})`);
+          else createWallIds.set(id, i);
+        }
+        const start = pointField(raw, 'start', where, errors, true);
+        const end = pointField(raw, 'end', where, errors, true);
+        const thicknessCm = numberField(raw, 'thicknessCm', where, errors, { min: 5, max: 60, rangeMessage: 'thicknessCm must be between 5 and 60' });
+        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'heightCm must be greater than 0' });
+        if (errors.length === before && id && start && end) {
+          operations.push({ op: 'create_wall', id, start, end, ...(thicknessCm !== undefined ? { thicknessCm } : {}), ...(heightCm !== undefined ? { heightCm } : {}) });
+        }
+        break;
+      }
+      case 'update_wall': {
+        const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
+        const start = pointField(raw, 'start', where, errors, false);
+        const end = pointField(raw, 'end', where, errors, false);
+        const thicknessCm = numberField(raw, 'thicknessCm', where, errors, { min: 5, max: 60, rangeMessage: 'thicknessCm must be between 5 and 60' });
+        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'heightCm must be greater than 0' });
+        if (errors.length === before && id) {
+          operations.push({
+            op: 'update_wall', id,
+            ...(start ? { start } : {}), ...(end ? { end } : {}),
+            ...(thicknessCm !== undefined ? { thicknessCm } : {}), ...(heightCm !== undefined ? { heightCm } : {}),
+          });
+        }
+        break;
+      }
+      case 'add_door': {
+        const id = stringField(raw, 'id', where, errors, { max: 80 });
+        const wallId = stringField(raw, 'wallId', where, errors, { required: true });
+        const offsetCm = numberField(raw, 'offsetCm', where, errors, { min: 0, rangeMessage: 'offsetCm must be >= 0' });
+        const position = numberField(raw, 'position', where, errors, { min: 0, max: 1, rangeMessage: 'position must be between 0 and 1' });
+        const widthCm = numberField(raw, 'widthCm', where, errors, { min: 30, max: 600, rangeMessage: 'widthCm must be between 30 and 600' });
+        const type = stringField(raw, 'type', where, errors);
+        if (errors.length === before && wallId) {
+          operations.push({ op: 'add_door', wallId, ...(id ? { id } : {}), ...(offsetCm !== undefined ? { offsetCm } : {}), ...(position !== undefined ? { position } : {}), ...(widthCm !== undefined ? { widthCm } : {}), ...(type ? { type } : {}) });
+        }
+        break;
+      }
+      case 'add_window': {
+        const id = stringField(raw, 'id', where, errors, { max: 80 });
+        const wallId = stringField(raw, 'wallId', where, errors, { required: true });
+        const offsetCm = numberField(raw, 'offsetCm', where, errors, { min: 0, rangeMessage: 'offsetCm must be >= 0' });
+        const position = numberField(raw, 'position', where, errors, { min: 0, max: 1, rangeMessage: 'position must be between 0 and 1' });
+        const widthCm = numberField(raw, 'widthCm', where, errors, { min: 30, max: 600, rangeMessage: 'widthCm must be between 30 and 600' });
+        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'heightCm must be greater than 0' });
+        const sillHeightCm = numberField(raw, 'sillHeightCm', where, errors, { min: 0, rangeMessage: 'sillHeightCm must be >= 0' });
+        const type = stringField(raw, 'type', where, errors);
+        if (errors.length === before && wallId) {
+          operations.push({ op: 'add_window', wallId, ...(id ? { id } : {}), ...(offsetCm !== undefined ? { offsetCm } : {}), ...(position !== undefined ? { position } : {}), ...(widthCm !== undefined ? { widthCm } : {}), ...(heightCm !== undefined ? { heightCm } : {}), ...(sillHeightCm !== undefined ? { sillHeightCm } : {}), ...(type ? { type } : {}) });
+        }
+        break;
+      }
+      case 'place_furniture': {
+        const id = stringField(raw, 'id', where, errors, { max: 80 });
+        const catalogId = stringField(raw, 'catalogId', where, errors, { required: true });
+        const x = numberField(raw, 'x', where, errors, { required: true, ...coordOpts('x') });
+        const y = numberField(raw, 'y', where, errors, { required: true, ...coordOpts('y') });
+        const rotationDeg = numberField(raw, 'rotationDeg', where, errors);
+        const scale = numberField(raw, 'scale', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'scale must be greater than 0' });
+        const widthCm = numberField(raw, 'widthCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'widthCm must be greater than 0' });
+        const depthCm = numberField(raw, 'depthCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'depthCm must be greater than 0' });
+        if (errors.length === before && catalogId && x !== undefined && y !== undefined) {
+          operations.push({ op: 'place_furniture', catalogId, x, y, ...(id ? { id } : {}), ...(rotationDeg !== undefined ? { rotationDeg } : {}), ...(scale !== undefined ? { scale } : {}), ...(widthCm !== undefined ? { widthCm } : {}), ...(depthCm !== undefined ? { depthCm } : {}) });
+        }
+        break;
+      }
+      case 'move_furniture': {
+        const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
+        const x = numberField(raw, 'x', where, errors, coordOpts('x'));
+        const y = numberField(raw, 'y', where, errors, coordOpts('y'));
+        const rotationDeg = numberField(raw, 'rotationDeg', where, errors);
+        const scale = numberField(raw, 'scale', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'scale must be greater than 0' });
+        if (errors.length === before && id) {
+          operations.push({ op: 'move_furniture', id, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), ...(rotationDeg !== undefined ? { rotationDeg } : {}), ...(scale !== undefined ? { scale } : {}) });
+        }
+        break;
+      }
+      case 'remove_entity': {
+        const entity = raw.entity;
+        if (entity !== 'wall' && entity !== 'door' && entity !== 'window' && entity !== 'furniture') {
+          errors.push(`${where}: entity must be one of wall, door, window, furniture`);
+        }
+        const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
+        if (errors.length === before && id && typeof entity === 'string') {
+          operations.push({ op: 'remove_entity', entity: entity as 'wall' | 'door' | 'window' | 'furniture', id });
+        }
+        break;
+      }
+      default:
+        errors.push(`${where}: unknown op "${opName}"`);
+    }
+  });
+
+  return errors.length ? { operations: null, errors } : { operations, errors: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Application (overlay mutation of a JSON clone + readProject gate)
+// ---------------------------------------------------------------------------
+
+const wallLength = (w: Wall) => Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
+
+function collectElementIds(project: Project): Set<string> {
+  const ids = new Set<string>();
+  for (const floor of project.floors ?? []) {
+    for (const value of Object.values(floor as unknown as Record<string, unknown>)) {
+      if (!Array.isArray(value)) continue;
+      for (const item of value) {
+        if (item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string') ids.add((item as { id: string }).id);
+      }
+    }
+  }
+  return ids;
+}
+
+function generatedId(op: DesignOp, index: number, used: Set<string>): string {
+  const base = `ai-${op.op}-${index}`;
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+export function applyDesignOpsToProject(
+  project: Project,
+  floorId: string,
+  ops: DesignOp[],
+): { project: Project; changed: string[]; rooms: Array<{ id: string; name: string; areaM2: number }> } {
+  if (!Array.isArray(ops)) throw new DesignOpError('operations must be an array');
+  // Same JSON-clone + readProject route applyAgentOps uses; Dates are revived by readProject.
+  const clone = JSON.parse(JSON.stringify(project)) as Project;
+  const floor = (clone.floors ?? []).find(f => f.id === floorId);
+  if (!floor) throw new DesignOpError(`floor "${floorId}" not found`);
+  floor.walls ??= []; floor.doors ??= []; floor.windows ??= []; floor.furniture ??= []; floor.rooms ??= [];
+  const previousRooms = [...floor.rooms];
+  const usedIds = collectElementIds(clone);
+  const changed: string[] = [];
+
+  const fail = (index: number, op: DesignOp, message: string): never => {
+    throw new DesignOpError(`operation ${index + 1} (${op.op}): ${message}`);
+  };
+
+  const newId = (index: number, op: DesignOp, explicit: string | undefined): string => {
+    const id = explicit ?? generatedId(op, index, usedIds);
+    if (usedIds.has(id)) fail(index, op, `id "${id}" is already used`);
+    return id;
+  };
+
+  const resolveWall = (index: number, op: DesignOp, wallId: string): { wall: Wall; length: number } => {
+    const wall = floor.walls.find(w => w.id === wallId);
+    if (!wall) fail(index, op, `wallId "${wallId}" not found`);
+    const w = wall as Wall;
+    if (w.curvePoint) fail(index, op, `wallId "${wallId}" is curved; openings require a straight wall`);
+    const length = wallLength(w);
+    if (!(length > 0)) fail(index, op, `wallId "${wallId}" has no length`);
+    return { wall: w, length };
+  };
+
+  const openingPosition = (index: number, op: DesignOp, length: number, offsetCm: number | undefined, position: number | undefined): number => {
+    const pos = offsetCm != null ? offsetCm / length : (position ?? 0.5);
+    if (!(pos >= 0.02 && pos <= 0.98)) {
+      fail(index, op, `opening position ${pos.toFixed(3)} is outside [0.02, 0.98] on a ${Math.round(length)}cm wall (use offsetCm or position accordingly)`);
+    }
+    return pos;
+  };
+
+  const checkFits = (index: number, op: DesignOp, width: number, length: number): void => {
+    if (width > length - 20) {
+      fail(index, op, `opening width ${width}cm does not fit on a wall of length ${Math.round(length)}cm (width must be <= length - 20cm)`);
+    }
+  };
+
+  ops.forEach((op, i) => {
+    switch (op.op) {
+      case 'create_wall': {
+        const id = newId(i, op, op.id);
+        const height = op.heightCm ?? 280;
+        floor.walls.push({
+          id,
+          start: { ...op.start }, end: { ...op.end },
+          thickness: op.thicknessCm ?? 15, height, startHeight: height, endHeight: height, color: '#444444',
+        });
+        usedIds.add(id); changed.push(id);
+        break;
+      }
+      case 'update_wall': {
+        const wall = floor.walls.find(w => w.id === op.id);
+        if (!wall) fail(i, op, `wall id "${op.id}" not found`);
+        const w = wall as Wall;
+        if (op.start) w.start = { ...op.start };
+        if (op.end) w.end = { ...op.end };
+        if (op.thicknessCm !== undefined) w.thickness = op.thicknessCm;
+        if (op.heightCm !== undefined) { w.height = op.heightCm; w.startHeight = op.heightCm; w.endHeight = op.heightCm; }
+        changed.push(op.id);
+        break;
+      }
+      case 'add_door': {
+        const { wall, length } = resolveWall(i, op, op.wallId);
+        const type = (op.type ?? 'single') as Door['type'];
+        if (!DOOR_TYPES.includes(type)) fail(i, op, `unknown door type "${op.type}" (valid: ${DOOR_TYPES.join(', ')})`);
+        const defaults = DOOR_DEFAULTS[type];
+        const width = op.widthCm ?? defaults.width;
+        checkFits(i, op, width, length);
+        const position = openingPosition(i, op, length, op.offsetCm, op.position);
+        const id = newId(i, op, op.id);
+        floor.doors.push({ id, wallId: wall.id, position, width, height: defaults.height, type, swingDirection: 'left', flipSide: false });
+        usedIds.add(id); changed.push(id);
+        break;
+      }
+      case 'add_window': {
+        const { wall, length } = resolveWall(i, op, op.wallId);
+        const type = (op.type ?? 'standard') as Window['type'];
+        if (!WINDOW_TYPES.includes(type)) fail(i, op, `unknown window type "${op.type}" (valid: ${WINDOW_TYPES.join(', ')})`);
+        const defaults = WINDOW_DEFAULTS[type];
+        const width = op.widthCm ?? defaults.width;
+        checkFits(i, op, width, length);
+        const position = openingPosition(i, op, length, op.offsetCm, op.position);
+        const id = newId(i, op, op.id);
+        floor.windows.push({ id, wallId: wall.id, position, width, height: op.heightCm ?? defaults.height, sillHeight: op.sillHeightCm ?? 90, type });
+        usedIds.add(id); changed.push(id);
+        break;
+      }
+      case 'place_furniture': {
+        if (!getCatalogItem(op.catalogId)) fail(i, op, `Unknown furniture catalogId "${op.catalogId}"`);
+        const id = newId(i, op, op.id);
+        const s = op.scale ?? 1;
+        floor.furniture.push({
+          id, catalogId: op.catalogId, position: { x: op.x, y: op.y },
+          rotation: op.rotationDeg ?? 0, scale: { x: s, y: s, z: s },
+          ...(op.widthCm !== undefined ? { width: op.widthCm } : {}),
+          ...(op.depthCm !== undefined ? { depth: op.depthCm } : {}),
+        });
+        usedIds.add(id); changed.push(id);
+        break;
+      }
+      case 'move_furniture': {
+        const item = floor.furniture.find(f => f.id === op.id);
+        if (!item) fail(i, op, `furniture id "${op.id}" not found`);
+        const f = item as NonNullable<typeof item>;
+        if (op.x !== undefined || op.y !== undefined) f.position = { x: op.x ?? f.position.x, y: op.y ?? f.position.y };
+        if (op.rotationDeg !== undefined) f.rotation = op.rotationDeg;
+        if (op.scale !== undefined) f.scale = { x: op.scale, y: op.scale, z: op.scale };
+        changed.push(op.id);
+        break;
+      }
+      case 'remove_entity': {
+        const collection = op.entity === 'wall' ? 'walls' : op.entity === 'door' ? 'doors' : op.entity === 'window' ? 'windows' : 'furniture';
+        const list = (floor as unknown as Record<string, unknown[]>)[collection] as Array<{ id: string }>;
+        const idx = list.findIndex(item => item.id === op.id);
+        if (idx < 0) fail(i, op, `${op.entity} id "${op.id}" not found`);
+        list.splice(idx, 1);
+        usedIds.delete(op.id);
+        if (op.entity === 'wall') {
+          // Cascade like the store's removeWall (project.ts:383-389).
+          const cascaded = [
+            ...floor.doors.filter(d => d.wallId === op.id).map(d => d.id),
+            ...floor.windows.filter(w => w.wallId === op.id).map(w => w.id),
+          ];
+          floor.doors = floor.doors.filter(d => d.wallId !== op.id);
+          floor.windows = floor.windows.filter(w => w.wallId !== op.id);
+          changed.push(op.id, ...cascaded);
+          for (const cid of cascaded) usedIds.delete(cid);
+        } else {
+          changed.push(op.id);
+        }
+        break;
+      }
+    }
+  });
+
+  floor.rooms = resolveRooms(floor, previousRooms);
+  clone.updatedAt = new Date();
+  let validated: Project;
+  try {
+    validated = readProject(clone);
+  } catch (error) {
+    throw new DesignOpError(`The result is not a valid project, nothing was changed: ${error instanceof Error ? error.message : error}`);
+  }
+  const resultFloor = validated.floors.find(f => f.id === floorId) ?? validated.floors[0];
+  return {
+    project: validated,
+    changed,
+    rooms: (resultFloor?.rooms ?? []).map(r => ({ id: r.id, name: r.name, areaM2: r.area })),
+  };
+}
+
+export function validateDesignOps(project: Project, floorId: string, ops: DesignOp[]): { errors: string[]; warnings: string[] } {
+  try {
+    const { project: result } = applyDesignOpsToProject(project, floorId, ops);
+    const floor = result.floors.find(f => f.id === floorId);
+    const warnings: string[] = [];
+    if (floor && floor.walls.length > 0 && floor.rooms.length === 0) {
+      warnings.push('no enclosed room detected');
+    } else if (floor && floor.rooms.length > 0 && floor.doors.length === 0) {
+      warnings.push('no doors: enclosed rooms have no openings; accessibility via the door graph may fail');
+    }
+    return { errors: [], warnings };
+  } catch (error) {
+    return { errors: [error instanceof Error ? error.message : String(error)], warnings: [] };
+  }
+}
+
+/**
+ * Minimal single-floor native Project rebuilt from editor context, for dry-run apply/room checks off-editor.
+ * Fidelity fields the context carries (wall curvePoint, door height/swing/flipSide, window type,
+ * furniture scale/color/elevation) pass through so server dry-runs match client applies;
+ * absent fields (older contexts) fall back to the store defaults noted inline.
+ */
+export function syntheticProjectFromContext(ctx: ProjectContext): Project {
+  const parsed = new Date(ctx.project.updatedAt);
+  const stamp = Number.isFinite(parsed.getTime()) ? parsed : new Date();
+  return {
+    id: ctx.project.id,
+    name: ctx.project.name,
+    floors: [{
+      id: ctx.project.activeFloorId,
+      name: ctx.project.activeFloorName,
+      level: 0,
+      walls: ctx.walls.map(w => ({
+        id: w.id, start: { x: w.start.x, y: w.start.y }, end: { x: w.end.x, y: w.end.y },
+        thickness: w.thicknessCm, height: w.heightCm, startHeight: w.heightCm, endHeight: w.heightCm, color: '#444444',
+        ...(w.curvePoint ? { curvePoint: { x: w.curvePoint.x, y: w.curvePoint.y } } : {}),
+      })),
+      rooms: [],
+      doors: ctx.doors.map(d => ({
+        id: d.id, wallId: d.wallId, position: d.position, width: d.widthCm, height: d.heightCm ?? 210,
+        type: d.type as Door['type'], swingDirection: (d.swingDirection ?? 'left') as Door['swingDirection'], flipSide: d.flipSide ?? false,
+      })),
+      windows: ctx.windows.map(w => ({
+        id: w.id, wallId: w.wallId, position: w.position, width: w.widthCm, height: w.heightCm, sillHeight: w.sillHeightCm,
+        type: (w.type ?? 'standard') as Window['type'],
+      })),
+      furniture: ctx.furniture.map(f => {
+        // Context dimensionsCm are EFFECTIVE sizes (raw × |scale| via getFurnitureSize);
+        // divide scale back out so synthetic width/depth/height stay raw overrides.
+        const scale = f.scale ? { ...f.scale } : { x: 1, y: 1, z: 1 };
+        const unscaled = (value: number, factor: number) => Math.abs(factor) > 0 ? value / Math.abs(factor) : value;
+        return {
+        id: f.id, catalogId: f.catalogId, position: { x: f.positionCm.x, y: f.positionCm.y },
+        rotation: f.rotationDegrees, scale,
+        width: unscaled(f.dimensionsCm.width, scale.x), depth: unscaled(f.dimensionsCm.depth, scale.y), height: unscaled(f.dimensionsCm.height, scale.z),
+        ...(f.color !== undefined ? { color: f.color } : {}),
+        ...(f.elevation !== undefined ? { elevation: f.elevation } : {}),
+        };
+      }),
+      stairs: [], columns: [], guides: [], measurements: [], annotations: [], textAnnotations: [], groups: [],
+    }],
+    activeFloorId: ctx.project.activeFloorId,
+    createdAt: stamp,
+    updatedAt: new Date(stamp.getTime()),
+  };
+}
