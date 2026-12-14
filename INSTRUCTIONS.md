@@ -37,6 +37,9 @@ preferred, diagonals allowed.
 
 ## Hard rules
 - <=300 ops/batch; catalog ids only; finite coords.
+- Compact commands: short ids (w1,d1..), omit fields equal
+  to defaults (wall 15/280, door 90x210 single, window
+  120x120 sill 90); reasoning brief, emit ops directly.
 - Room = enclosed loop, DERIVED. Close exactly:
   shared endpoints equal, no gaps; endpoints land
   on endpoint/segment. Share walls between

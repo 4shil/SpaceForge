@@ -70,6 +70,21 @@ Root cause found for early truncations: proxy streams hidden `reasoning` deltas 
 - Server dry-run remains lossy for a few fields (wall endpoint heights, custom-model furniture refs); client apply is atomic regardless.
 - Deferred QA minors: per-iteration token-accounting edge cases, visual-review attachment replacement/size caps, unbounded rotation/scale op fields.
 
+## Reliability round update (2026-12-14, no live calls)
+
+- Official SubQ API: `reasoning_effort` = `low|high|max` (default `high`, cannot be disabled);
+  reasoning tokens bill as output. Our client already sends `low` for native SubQ — now also
+  precisely scoped to Savant-named models via proxies (never Snap/generic models), consistent
+  in streaming and connection-test paths, unit-tested.
+- Local proxy comparison (metadata only): reports `thinkingEffortSupported:false` for
+  `subq/*` entries; live streams earlier showed reasoning unchanged with `low` sent —
+  proxy appears to ignore the parameter. Whole-house latency on this proxy remains
+  provider-bound; scoped designs complete quickly.
+- Prompt trim: duplicated capabilities summary removed from the system prompt; compact-command
+  directive added (short ids, omit defaults). Defaults raised to 8,192 output tokens / 180 s.
+- Offline: 2,282 tests pass, build passes. **3-call live verification (house, L-shaped with
+  parking/garden, visual correction) awaits explicit budget authorization — none spent.**
+
 ## Next steps
 
 1. Review and merge [PR #14](https://github.com/4shil/SpaceForge/pull/14) (supersedes PR #13), or close #13 explicitly.

@@ -341,3 +341,20 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   before any tool call. Budget exhausted 7/7; no designs captured for T2-T5. Whole-house
   prompts on this endpoint currently exceed reasonable latency in hidden reasoning
   (reasoning_effort is ignored by the proxy for savant-latest); smaller/scoped designs work.
+
+### Reliability/latency round (no live calls made)
+
+- [x] Official SubQ docs verified: Chat Completions `reasoning_effort` low|high|max (default
+  high, cannot be off), reasoning billed as output, temperature 1/omitted only. Snap is a
+  Decisions-API model, not a generation model (never used as one here).
+- [x] Proxy comparison (metadata only): localhost:20128 reports
+  `thinkingEffortSupported:false` for savant entries and live streams showed reasoning
+  unchanged with `reasoning_effort=low` sent — the proxy appears to drop/ignore the parameter
+  and run upstream at default effort. Client forwarding is now scoped exactly (native subq
+  provider or Savant-named model, stream + connection-test paths) and unit-tested.
+- [x] Prompt trim: removed duplicated MCP capabilities summary from the system prompt
+  (INSTRUCTIONS.md + tool schemas already carry it); added compact-command directive
+  (short ids, omit defaults). Defaults raised to 8192 output tokens / 180s timeout.
+- [x] Offline: check 0 errors; full suite 2,282 tests pass; production build passes.
+  NO live API calls this round — 3-call verification (house, L-shaped+parking/garden,
+  visual correction) awaits explicit user authorization.

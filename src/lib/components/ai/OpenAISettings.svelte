@@ -8,8 +8,8 @@
   let baseUrl = $state('https://api.openai.com/v1');
   let model = $state('');
   let apiKey = $state('');
-  let timeoutMs = $state(60_000);
-  let maxOutputTokens = $state(1200);
+  let timeoutMs = $state(180_000);
+  let maxOutputTokens = $state(8192);
   let maxToolCalls = $state(8);
   let maxIterations = $state(4);
   let usageBudgetTokens = $state<number | ''>('');

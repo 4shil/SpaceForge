@@ -68,11 +68,13 @@ async function* openAiCompatibleStream(config: AiSessionConfig, messages: ChatMe
             messages,
             max_tokens: config.maxOutputTokens,
             stream: true,
-            // reasoning_effort only for subq (native provider, or a subq-named model via a
-            // proxy): a proxy may ignore it (model metadata reports reasoning/thinking-effort
-            // unsupported, so no latency saving is guaranteed), and a strict non-subq endpoint
-            // could 400 on the unknown param — hence never send it elsewhere.
-            ...((config.provider === 'subq' || config.model.toLowerCase().includes('subq')) ? { reasoning_effort: 'low' } : {}),
+            // Official SubQ API: reasoning_effort low|high|max (default high, cannot be off)
+            // for Savant on Chat Completions. Send 'low' for the native subq provider or a
+            // Savant model via a proxy; a proxy may ignore it (its model metadata reports
+            // thinking-effort unsupported), and strict non-Savant endpoints could 400 on the
+            // unknown param — hence never send it elsewhere. Snap is a Decisions-API model,
+            // not a chat generation model, so it is intentionally not matched here.
+            ...(shouldSendLowReasoningEffort(config) ? { reasoning_effort: 'low' } : {}),
             ...(config.provider === 'openai' || config.provider === 'openrouter' ? { stream_options: { include_usage: true } } : {}),
             ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
           }),
@@ -153,6 +155,11 @@ async function* openAiCompatibleStream(config: AiSessionConfig, messages: ChatMe
   } finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); }
 }
 
+/** Officially documented for SubQ Savant (Chat Completions `reasoning_effort: low`). */
+export function shouldSendLowReasoningEffort(config: Pick<AiSessionConfig, 'provider' | 'model'>): boolean {
+  return config.provider === 'subq' || /savant/i.test(config.model);
+}
+
 export const openAiProvider: AiProvider = {
   id: 'openai-compatible',
   capabilities: { text: true, structuredJson: 'model-dependent', functionCalling: 'model-dependent', multimodal: 'model-dependent', streaming: true, usageReporting: 'model-dependent', cancellation: true },
@@ -171,11 +178,12 @@ export async function providerJson(config: AiSessionConfig, path: 'models' | 'te
   signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const endpoint = path === 'models' ? `${config.baseUrl}/models` : `${config.baseUrl}/chat/completions`;
+    const lowReasoning = shouldSendLowReasoningEffort(config);
     const testBody = {
       model: config.model,
       messages: [{ role: 'user', content: 'Reply with the single word OK.' }],
-      max_tokens: config.provider === 'subq' ? 2048 : 8,
-      ...(config.provider === 'subq' ? { reasoning_effort: 'low' } : {}),
+      max_tokens: lowReasoning ? 2048 : 8,
+      ...(lowReasoning ? { reasoning_effort: 'low' } : {}),
       stream: false,
     };
     const response = await fetch(endpoint, { method: path === 'models' ? 'GET' : 'POST', headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' }, ...(path === 'test' ? { body: JSON.stringify(testBody) } : {}), signal: controller.signal, redirect: 'error', cache: 'no-store' });
