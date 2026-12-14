@@ -364,6 +364,31 @@ describe('internal designer MCP', () => {
     expect(response.result.isError).toBe(false);
   });
 
+  it('apply_design enforces prompt bedroom/bathroom completeness against labelled rooms', async () => {
+    // ROOM_OPS derives one unlabelled room; prompt asks for two bedrooms + kitchen.
+    const mcp = createDesignerMcp({
+      snapshot: fakeContext(),
+      userPrompt: 'Create a two-bedroom house with a kitchen and bathroom.',
+    });
+    const result = await mcp.callTool('apply_design', { baseRevision: 'rev-1', operations: ROOM_OPS });
+    expect(result.isError).toBe(true);
+    expect(result.designBatch).toBeUndefined();
+    const errors = (asRecord(result.content).errors as string[]).join(' ');
+    expect(errors).toMatch(/requirement completeness: prompt asks for 2 bedroom/);
+    expect(errors).toMatch(/requirement completeness: prompt asks for a kitchen/);
+  });
+
+  it('completeness multiplies per-unit counts for duplex prompts', async () => {
+    const mcp = createDesignerMcp({
+      snapshot: fakeContext(),
+      userPrompt: 'Design two self-contained one-bedroom units side by side, each with one bathroom.',
+    });
+    const result = await mcp.callTool('apply_design', { baseRevision: 'rev-1', operations: ROOM_OPS });
+    const errors = (asRecord(result.content).errors as string[]).join(' ');
+    expect(errors).toMatch(/asks for 2 bedroom/);
+    expect(errors).toMatch(/asks for 2 bathroom/);
+  });
+
   it('unknown tools are tool errors, not crashes', async () => {
     const mcp = createDesignerMcp({ snapshot: fakeContext() });
     const result = await mcp.callTool('execute_shell', {});

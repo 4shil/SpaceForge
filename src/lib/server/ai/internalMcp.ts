@@ -31,6 +31,54 @@ export interface McpToolResult {
 
 export interface DesignerMcpContext {
   snapshot: ProjectContext;
+  /** Latest user prompt, for lightweight requirement-completeness checks on apply_design. */
+  userPrompt?: string;
+}
+
+const COUNT_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+function countFrom(match: RegExpExecArray | null): number | null {
+  if (!match) return null;
+  const token = match[1].toLowerCase();
+  return /^\d+$/.test(token) ? Number(token) : (COUNT_WORDS[token] ?? null);
+}
+
+/**
+ * Lightweight completeness gate: counts explicitly requested bedrooms/bathrooms
+ * (and kitchen when the prompt names one) against LABELLED derived rooms.
+ * Live evidence: models labelled 6 rooms in one unpartitioned loop or omitted a
+ * requested bedroom entirely. Conservative: only patterns actually present in the
+ * prompt are enforced; unit-multiplied counts handle duplex phrasing.
+ */
+export function requirementCompletenessErrors(prompt: string | undefined, rooms: Array<{ name: string }>, snapshotWallCount: number): string[] {
+  if (!prompt || !rooms.length) return [];
+  const errors: string[] = [];
+  const unitsMatch = /(\d+|one|two|three|four)\s+(?:self-contained\s+)?.{0,30}?\bunits?\b/i.exec(prompt);
+  const units = (countFrom(unitsMatch) ?? 1) > 1 ? countFrom(unitsMatch)! : 1;
+  const perUnit = (re: RegExp) => {
+    const n = countFrom(re.exec(prompt));
+    return n === null ? null : n * units;
+  };
+  const bedroomsRequested = perUnit(/(\d+|one|two|three|four|five|six)\s*-?\s*bedrooms?\b/i);
+  const bathroomsRequested = perUnit(/(\d+|one|two|three|four)\s*-?\s*bath(?:room)?s?\b/i);
+  const countNamed = (re: RegExp) => rooms.filter(room => re.test(room.name)).length;
+  if (bedroomsRequested !== null) {
+    const found = countNamed(/bedroom/i);
+    if (found < bedroomsRequested) {
+      errors.push(`requirement completeness: prompt asks for ${bedroomsRequested} bedroom(s) but design has ${found} labelled bedroom room(s) (${rooms.filter(r => /bedroom/i.test(r.name)).map(r => r.name).join(', ') || 'none'}) — enclose and label each requested bedroom`);
+    }
+  }
+  if (bathroomsRequested !== null) {
+    const found = countNamed(/bath/i);
+    if (found < bathroomsRequested) {
+      errors.push(`requirement completeness: prompt asks for ${bathroomsRequested} bathroom(s) but design has ${found} labelled bathroom room(s) — enclose and label each requested bathroom`);
+    }
+  }
+  if (/kitchen/i.test(prompt) && (bedroomsRequested !== null || snapshotWallCount === 0)) {
+    if (countNamed(/kitchen/i) === 0) {
+      errors.push('requirement completeness: prompt asks for a kitchen but no room is labelled Kitchen — enclose the kitchen as its own labelled room (unless open-plan was requested)');
+    }
+  }
+  return errors;
 }
 
 export const CAPABILITIES_SUMMARY =
@@ -270,7 +318,7 @@ function getCapabilities(snapshot: ProjectContext): McpToolResult {
 
 function getScene(snapshot: ProjectContext, args: Record<string, unknown>): McpToolResult {
   const roomId = args.roomId;
-  if (roomId !== undefined && (typeof roomId !== 'string' || !roomId.trim())) {
+  if (roomId !== undefined && roomId !== null && (typeof roomId !== 'string' || !roomId.trim())) {
     return toolError({ error: 'roomId must be a non-empty string room ID from get_scene.' });
   }
 
@@ -403,7 +451,7 @@ function getAssets(args: Record<string, unknown>): McpToolResult {
   };
 }
 
-function applyDesign(snapshot: ProjectContext, args: Record<string, unknown>): McpToolResult {
+function applyDesign(snapshot: ProjectContext, args: Record<string, unknown>, userPrompt?: string): McpToolResult {
   const providedRevision = args.baseRevision;
   if (providedRevision !== undefined && providedRevision !== null && providedRevision !== snapshot.project.revision) {
     return toolError({
@@ -415,6 +463,8 @@ function applyDesign(snapshot: ProjectContext, args: Record<string, unknown>): M
   }
   const result = dryRun(snapshot, args.operations, args);
   if (!result.ok) return toolError({ ok: false, errors: result.errors });
+  const completeness = requirementCompletenessErrors(userPrompt, result.rooms, snapshot.walls?.length ?? 0);
+  if (completeness.length) return toolError({ ok: false, errors: completeness });
   const baseRevision =
     typeof providedRevision === 'string' && providedRevision ? providedRevision : snapshot.project.revision;
   return {
@@ -423,9 +473,11 @@ function applyDesign(snapshot: ProjectContext, args: Record<string, unknown>): M
   };
 }
 
-function validateDesign(snapshot: ProjectContext, args: Record<string, unknown>): McpToolResult {
+function validateDesign(snapshot: ProjectContext, args: Record<string, unknown>, userPrompt?: string): McpToolResult {
   const result = dryRun(snapshot, args.operations, args);
-  const errors: string[] = result.ok ? [] : [...result.errors];
+  const errors: string[] = result.ok
+    ? requirementCompletenessErrors(userPrompt, result.rooms, snapshot.walls?.length ?? 0)
+    : [...result.errors];
   const warnings: string[] = [];
   const operations = result.operations;
   if (operations) {
@@ -491,9 +543,9 @@ export function createDesignerMcp(ctx: DesignerMcpContext): {
         case 'get_assets':
           return getAssets(normalized);
         case 'apply_design':
-          return applyDesign(snapshot, normalized);
+          return applyDesign(snapshot, normalized, ctx.userPrompt);
         case 'validate_design':
-          return validateDesign(snapshot, normalized);
+          return validateDesign(snapshot, normalized, ctx.userPrompt);
         case 'get_screenshot':
           return toolError({
             supported: false,

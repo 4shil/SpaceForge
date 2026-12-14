@@ -651,6 +651,16 @@ describe('connectivity and dimension validation', () => {
     expect(validated.warnings.join(' ')).toMatch(/furniture overlap/);
   });
 
+  it('rejects severe furniture overlap in a design-changing batch', () => {
+    const ops: DesignOp[] = [
+      ...rectangleOps(true),
+      { op: 'place_furniture', id: 's1', catalogId: 'sofa', x: 200, y: 150 },
+      { op: 'place_furniture', id: 's2', catalogId: 'sofa', x: 200, y: 150 },
+    ];
+    expect(() => applyDesignOpsToProject(emptyProject(), 'f1', ops)).toThrow(/furniture overlap: "sofa" \(s1\) and "sofa" \(s2\) overlap 100%/);
+    expect(validateDesignOps(emptyProject(), 'f1', ops).errors.join(' ')).toMatch(/furniture overlap/);
+  });
+
   it('passes a kitchen contained in its own room with appliances inside its walls', () => {
     const ops: DesignOp[] = [
       { op: 'create_wall', id: 'w1', start: { x: 0, y: 0 }, end: { x: 800, y: 0 } },

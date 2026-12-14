@@ -400,3 +400,26 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   villa, modification, visual-correction and sealed duplex scenarios remain UNRUN pending
   proxy restart. No further live calls made after proxy loss.
 - [x] Offline: check 0 errors; full suite 2,297 tests pass; production build passes.
+
+### Quality verification round (proxy restarted; unlimited API, ~10 scenarios)
+
+- [x] Requirement-completeness gate in apply_design/validate_design: prompt bedroom/bathroom
+  counts (incl. per-unit duplex multiplier) checked against labelled derived rooms; kitchen
+  required when named on creation prompts. Severe furniture overlap (>25%, non-decor) is now
+  an error for design-changing batches. get_scene tolerates roomId:null.
+- [x] Live (oc/nemotron-3.5-lightning-free primary; oc/deepseek-v4.1-flash-free best single
+  whole-house result; nvidia/ and gc/ pools stream-fail via this proxy; openrouter/free
+  high-variance 51-600s): S1 2-bed applied (reachable, labelled; 1 bedroom only, furniture
+  overlaps), S3 kitchen applied after gate correction (20m2 labelled reachable), S2 3-bed
+  FAILED convergence across 4 attempts/models (unpartitioned labels, malformed args),
+  S6 Kerala APPLIED via openrouter/free (102 ops, 9 labelled rooms incl Veranda, all
+  reachable, road/path/driveway/lawn/garden surfaces), S7 villa APPLIED via openrouter/free
+  (95 ops, 8 rooms, road-driveway-parking chain connected), S8 modification APPLIED
+  (2 targeted ops on S6, preserved geometry), S9 visual correction APPLIED (targeted
+  furniture/door/window fixes from screenshot, warnings cleared), S10 sealed duplex
+  APPLIED via openrouter/free (6 rooms exactly as specified, party wall doorless,
+  multi-source reachable). S4 L-shaped and S5 courtyard FAILED after multiple attempts
+  across models (reasoning-cap exhaustion / 600s timeouts / duplicate-label loops).
+- [x] Offline: check 0 errors; full suite 2,300 tests pass (1 fixture expectation updated
+  for overlap gate); production build passes. 3D verified previous round via harness
+  (surfaces z-fight fixed); this round 2D SVG renders inspected for S6/S7/S10.

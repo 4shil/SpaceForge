@@ -469,7 +469,13 @@ function assessDesignGeometry(floor: Floor, designChanging: boolean): { errors: 
     }
   }
 
-  warnings.push(...furnitureOverlapWarnings(floor.furniture ?? []));
+  for (const finding of furnitureOverlapFindings(floor.furniture ?? [])) {
+    // Severe overlap (>25% of smaller, non-decor) blocks design-changing batches so the
+    // model self-corrects in-turn (live evidence: bed/nightstand/wardrobe stacks);
+    // everything else stays a warning.
+    if (designChanging && finding.ratio > 0.25 && !finding.decor) errors.push(finding.message);
+    else warnings.push(finding.message);
+  }
   return { errors, warnings };
 }
 
@@ -478,8 +484,8 @@ function assessDesignGeometry(floor: Floor, designChanging: boolean): { errors: 
  * catalog ids. Exact AABBs are only used when both rotations are multiples of
  * 90 degrees (within 1e-6); pairs at other angles are skipped.
  */
-function furnitureOverlapWarnings(furniture: Floor['furniture']): string[] {
-  const warnings: string[] = [];
+function furnitureOverlapFindings(furniture: Floor['furniture']): Array<{ message: string; ratio: number; decor: boolean }> {
+  const findings: Array<{ message: string; ratio: number; decor: boolean }> = [];
   const isAxisAligned = (deg: number): boolean => {
     const n = normalizeRotation(deg);
     return [0, 90, 180, 270].some(a => Math.abs(n - a) < 1e-6);
@@ -502,12 +508,15 @@ function furnitureOverlapWarnings(furniture: Floor['furniture']): string[] {
       const overlap = overlapW * overlapD;
       const smaller = Math.min(a.area, b.area);
       if (smaller <= 0 || overlap <= 0.1 * smaller) continue;
-      warnings.push(
-        `furniture overlap: "${a.item.catalogId}" (${a.item.id}) and "${b.item.catalogId}" (${b.item.id}) overlap ${Math.round((overlap / smaller) * 100)}% of the smaller footprint (threshold 10%)`,
-      );
+      const decor = (id: string) => getCatalogItem(id)?.category === 'Decor' || id.toLowerCase().includes('rug');
+      findings.push({
+        message: `furniture overlap: "${a.item.catalogId}" (${a.item.id}) and "${b.item.catalogId}" (${b.item.id}) overlap ${Math.round((overlap / smaller) * 100)}% of the smaller footprint (threshold 10%)`,
+        ratio: overlap / smaller,
+        decor: decor(a.item.catalogId) || decor(b.item.catalogId),
+      });
     }
   }
-  return warnings;
+  return findings;
 }
 
 export function applyDesignOpsToProject(

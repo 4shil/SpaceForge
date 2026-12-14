@@ -95,6 +95,7 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
   try { body = await readBody(request); context = validateContext(body.context); messages = validateMessages(body.messages); images = validateImages(body.images); }
   catch (cause) { release(); return errorResponse(cause instanceof Error ? cause.message : 'Invalid request.'); }
   if (!messages.length || messages.at(-1)?.role !== 'user') { release(); return errorResponse('Add a user message to the conversation.'); }
+  const lastUserText = typeof messages.at(-1)?.content === 'string' ? (messages.at(-1)!.content as string) : '';
   if (images.length) messages.at(-1)!.content = [{ type: 'text', text: messages.at(-1)!.content as string }, ...images.map(image => ({ type: 'image_url', image_url: { url: image.dataUrl } }))];
 
   const abort = new AbortController();
@@ -108,7 +109,7 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
     async start(controller) {
       let toolCalls = 0, iterations = 0, providerRequests = 0, inputTokens = 0, outputTokens = 0, reasoningTokens = 0, reported = false, generatedChars = 0;
       let fullText = '', appliedDesign = false;
-      const mcp = createDesignerMcp({ snapshot: context });
+      const mcp = createDesignerMcp({ snapshot: context, userPrompt: lastUserText });
       const toolSchemas = mcpToolsToOpenAi(mcp.listTools());
       const sceneResult = await mcp.callTool('get_scene', {});
       const sceneJson = boundSceneJson(sceneResult.content);

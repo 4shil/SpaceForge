@@ -41,8 +41,9 @@ describe('captured live house fixture', () => {
     // (Bathroom 1/Bathroom 2 anchors) — the duplicate-label gate rejects it as-is.
     expect(() => applyDesignOpsToProject(emptyProject(), 'floor-1', combined))
       .toThrow(/duplicate label for the same enclosed room/);
-    // Geometry (labels stripped) + correction batch: reachable final state.
-    const geometryOnly = combined.filter(op => op.op !== 'label_room');
+    // Geometry (labels + furniture stripped; captured furniture overlaps are now
+    // hard errors for design batches, covered in design-commands tests) + correction.
+    const geometryOnly = combined.filter(op => op.op !== 'label_room' && op.op !== 'place_furniture');
     const result = applyDesignOpsToProject(emptyProject(), 'floor-1', geometryOnly);
     const floor = result.project.floors[0];
 
