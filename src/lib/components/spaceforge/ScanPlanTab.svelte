@@ -21,7 +21,7 @@
   let fileName = $state('');
   let referenceWidthM = $state(12);
   let wallThicknessCm = $state(15);
-  let mode = $state<'auto' | 'ai' | 'ml'>('auto');
+  let mode = $state<'auto' | 'ai'>('ai');
   let prompt = $state('');
   let status = $state<'idle' | 'running' | 'ready' | 'error' | 'accepted'>('idle');
   let errorMessage = $state('');
@@ -142,7 +142,7 @@
         return;
       }
       extracted = payload.candidate;
-      modelSource = payload.modelSource || 'local-ml';
+      modelSource = payload.modelSource || 'ai-vision';
       diagnostics = Array.isArray(payload.diagnostics) ? payload.diagnostics : [];
       status = 'ready';
     } catch (error) {
@@ -210,9 +210,8 @@
   <label class="block text-[11px] text-gray-600">
     Extraction engine
     <select bind:value={mode} class="mt-1 w-full border border-gray-300 bg-white px-2 py-1.5 text-xs">
-      <option value="auto">Auto (AI Vision if configured, else Local ML)</option>
+      <option value="auto">Auto (AI Vision)</option>
       <option value="ai">AI Vision (Settings → AI key)</option>
-      <option value="ml">Local ML (127.0.0.1:8001)</option>
     </select>
     <span class="mt-1 block text-[10px] {aiConfiguredModel ? 'text-emerald-700' : 'text-amber-700'}">
       {aiConfiguredModel ? `AI session active (${aiConfiguredModel})` : 'No AI session active — open Settings (gear icon) → AI to save your key.'}

@@ -195,6 +195,20 @@ export interface GuideLine {
   position: number; // world coordinate (x for vertical, y for horizontal)
 }
 
+export type SurfaceKind = 'road' | 'driveway' | 'path' | 'parking' | 'garden' | 'lawn' | 'patio' | 'courtyard';
+
+/** Valid surface kinds; the single list renderers/validators check against. */
+export const SURFACE_KINDS: SurfaceKind[] = ['road', 'driveway', 'path', 'parking', 'garden', 'lawn', 'patio', 'courtyard'];
+
+/** Exterior ground surface (road, driveway, garden, …) as a plan polygon in cm. */
+export interface Surface {
+  id: string;
+  kind: SurfaceKind;
+  polygon: Point[];
+  name?: string;
+  color?: string;
+}
+
 export interface BackgroundImage {
   dataUrl: string;
   position: Point;
@@ -245,6 +259,8 @@ export interface Floor {
   textAnnotations: TextAnnotation[];
   groups: ElementGroup[];
   entourage?: EntourageItem[];
+  /** Exterior surfaces; optional so older projects without the field load unchanged. */
+  surfaces?: Surface[];
 }
 
 export interface CustomModelDef {

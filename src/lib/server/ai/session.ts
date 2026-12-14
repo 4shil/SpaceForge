@@ -8,7 +8,7 @@ const COOKIE = 'spaceforge_ai_session';
 const sessions = new Map<string, { config: AiSessionConfig | null; touched: number; activeRequests: number; requestTimes: number[] }>();
 const SESSION_TTL = 1000 * 60 * 60 * 24;
 const SESSION_LIMIT = 1000;
-const defaults: Omit<AiSessionConfig, 'provider' | 'baseUrl' | 'model' | 'apiKey'> = { timeoutMs: 60_000, maxOutputTokens: 1200, maxToolCalls: 8, maxIterations: 4, usageBudgetTokens: null };
+const defaults: Omit<AiSessionConfig, 'provider' | 'baseUrl' | 'model' | 'apiKey'> = { timeoutMs: 180_000, maxOutputTokens: 8192, maxToolCalls: 12, maxIterations: 6, usageBudgetTokens: null };
 
 function prune() {
   const now = Date.now();
@@ -59,7 +59,12 @@ export function normalizeAiBaseUrl(value: string, provider: ProviderKind): strin
           : value.trim();
   let url: URL;
   try { url = new URL(base); } catch { throw new Error('Enter a valid provider URL.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Provider endpoints must use HTTPS and cannot include credentials, query parameters or fragments.');
+  // Loopback HTTP is permitted for custom providers only (local proxies/gateways on
+  // this machine); it still must pass the SPACEFORGE_CUSTOM_AI_HOSTS allowlist below.
+  // Named providers and non-loopback hosts remain HTTPS-only.
+  const loopbackHosts = ['localhost', '127.0.0.1', '::1', '[::1]'];
+  const isLoopbackHttp = provider === 'custom' && url.protocol === 'http:' && loopbackHosts.includes(url.hostname.toLowerCase());
+  if (((url.protocol !== 'https:' && !isLoopbackHttp) || url.username || url.password || url.search || url.hash)) throw new Error('Provider endpoints must use HTTPS (HTTP is allowed only for allowlisted loopback custom endpoints) and cannot include credentials, query parameters or fragments.');
   if (provider === 'openai' && url.hostname !== 'api.openai.com') throw new Error('OpenAI must use https://api.openai.com/v1. Choose Custom for another endpoint.');
   if (provider === 'openrouter' && url.hostname !== 'openrouter.ai') throw new Error('OpenRouter must use https://openrouter.ai/api/v1. Choose Custom for another endpoint.');
   if (provider === 'glm' && !['open.bigmodel.cn', 'api.z.ai'].includes(url.hostname)) throw new Error('GLM must use https://open.bigmodel.cn/api/paas/v4 or https://api.z.ai/api/paas/v4. Choose Custom for another endpoint.');
@@ -88,7 +93,7 @@ export function validateAiConfig(value: unknown): AiSessionConfig {
     return raw;
   };
   const usageBudgetTokens = input.usageBudgetTokens === null || input.usageBudgetTokens === undefined || input.usageBudgetTokens === '' ? null : boundedInt('usageBudgetTokens', 20_000, 100, 1_000_000);
-  return { provider, baseUrl, model, apiKey, timeoutMs: boundedInt('timeoutMs', defaults.timeoutMs, 5_000, 180_000), maxOutputTokens: boundedInt('maxOutputTokens', defaults.maxOutputTokens, 64, 8192), maxToolCalls: boundedInt('maxToolCalls', defaults.maxToolCalls, 0, 20), maxIterations: boundedInt('maxIterations', defaults.maxIterations, 1, 8), usageBudgetTokens };
+  return { provider, baseUrl, model, apiKey, timeoutMs: boundedInt('timeoutMs', defaults.timeoutMs, 5_000, 600_000), maxOutputTokens: boundedInt('maxOutputTokens', defaults.maxOutputTokens, 64, 65536), maxToolCalls: boundedInt('maxToolCalls', defaults.maxToolCalls, 0, 20), maxIterations: boundedInt('maxIterations', defaults.maxIterations, 1, 8), usageBudgetTokens };
 }
 
 export function providerCapabilities(provider: ProviderKind) {

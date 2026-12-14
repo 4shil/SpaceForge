@@ -9,8 +9,11 @@ test('assistant shows server connection state and does not claim geometry withou
   await page.addInitScript(() => localStorage.setItem('hasSeenWelcome', 'true'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Start with AI' }).click();
+  // Unconfigured sessions land on the Connect API step; skip it for this offline fixture.
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'Prompt Only' }).click();
   await page.getByLabel('Project name').fill('Assistant Context Fixture');
-  await page.getByLabel('Describe the home you have in mind').fill('A compact two-bedroom home with a bright kitchen.');
+  await page.getByLabel('Explain & Prompt Your Plan').fill('A compact two-bedroom home with a bright kitchen.');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Plot width').fill('12');
   await page.getByLabel('Plot depth').fill('20');
@@ -19,11 +22,20 @@ test('assistant shows server connection state and does not claim geometry withou
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Save brief & open plan' }).click();
   await expect(page).toHaveURL(/\/editor\?id=/);
-  await page.getByRole('button', { name: 'SpaceForge workspace' }).click();
+  // The workspace panel auto-opens after brief submission (pendingAiGenerate) but
+  // asynchronously; toggle only until the assistant prompt is actually visible.
+  const assistantPrompt = page.locator('#assistant-prompt');
+  await page.waitForTimeout(1500);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await assistantPrompt.isVisible().catch(() => false)) break;
+    await page.getByRole('button', { name: 'SpaceForge workspace' }).click();
+    await page.waitForTimeout(700);
+  }
+  await expect(assistantPrompt).toBeVisible();
   await expect(page.getByText('Not configured')).toBeVisible();
   await expect(page.getByText(/Configure a provider in Settings/)).toBeVisible();
   await expect(page.locator('#assistant-prompt')).toBeDisabled();
-  await expect(page.getByText(/Automatic geometry generation is planned for Phase 3/)).toBeVisible();
+  await expect(page.getByText(/assistant designs directly in the editor/)).toBeVisible();
   await mkdir('docs/phase2', { recursive: true });
   await page.screenshot({ path: 'docs/phase2/assistant-unconfigured.png' });
   await page.getByRole('button', { name: 'Spatial context', exact: true }).click();

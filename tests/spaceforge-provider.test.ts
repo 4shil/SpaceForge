@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openAiProvider } from '$lib/server/ai/provider';
+import { openAiProvider, shouldSendLowReasoningEffort } from '$lib/server/ai/provider';
 import type { AiSessionConfig } from '$lib/server/ai/session';
 
 const config: AiSessionConfig = { provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'test-model', apiKey: 'secret-never-return', timeoutMs: 5000, maxOutputTokens: 128, maxToolCalls: 4, maxIterations: 2, usageBudgetTokens: null };
@@ -29,6 +29,29 @@ describe('OpenAI-compatible streaming provider', () => {
     catch (error) { message = error instanceof Error ? error.message : ''; }
     expect(message).toContain('Provider authentication failed');
     expect(message).not.toContain('secret-never-return');
+  });
+
+  it('sends reasoning_effort=low only for native SubQ or Savant models (official Chat Completions contract)', async () => {
+    expect(shouldSendLowReasoningEffort({ provider: 'subq', model: 'subq-savant-1.4' })).toBe(true);
+    expect(shouldSendLowReasoningEffort({ provider: 'custom', model: 'subq/subq-savant-latest' })).toBe(true);
+    expect(shouldSendLowReasoningEffort({ provider: 'custom', model: 'some-general-model' })).toBe(false);
+    expect(shouldSendLowReasoningEffort({ provider: 'openai', model: 'gpt-test' })).toBe(false);
+    // Snap is a Decisions-API model, not a chat generation model: never send Savant effort for it via custom.
+    expect(shouldSendLowReasoningEffort({ provider: 'custom', model: 'subq/subq-snap-latest' })).toBe(false);
+
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn().mockImplementation((_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      return Promise.resolve(new Response('data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const savantProxy = { ...config, provider: 'custom' as const, baseUrl: 'http://localhost:20128/v1', model: 'subq/subq-savant-latest', apiKey: '' };
+    for await (const _ of openAiProvider.stream(savantProxy, [{ role: 'user', content: 'hi' }], [], AbortSignal.timeout(1000))) { /* consume */ }
+    expect(bodies[0]).toMatchObject({ reasoning_effort: 'low' });
+
+    const generic = { ...config, provider: 'custom' as const, baseUrl: 'https://ai.example.com/v1', model: 'general-model', apiKey: '' };
+    for await (const _ of openAiProvider.stream(generic, [{ role: 'user', content: 'hi' }], [], AbortSignal.timeout(1000))) { /* consume */ }
+    expect(bodies[1]).not.toHaveProperty('reasoning_effort');
   });
 
   it('omits authorization headers for keyless allowlisted endpoints', async () => {

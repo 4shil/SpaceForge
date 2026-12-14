@@ -8,8 +8,8 @@
   let baseUrl = $state('https://api.openai.com/v1');
   let model = $state('');
   let apiKey = $state('');
-  let timeoutMs = $state(60_000);
-  let maxOutputTokens = $state(1200);
+  let timeoutMs = $state(180_000);
+  let maxOutputTokens = $state(8192);
   let maxToolCalls = $state(8);
   let maxIterations = $state(4);
   let usageBudgetTokens = $state<number | ''>('');
@@ -152,8 +152,8 @@
         <div class="mt-3 space-y-2.5">
           <div class="flex gap-2"><button type="button" onclick={loadModels} disabled={!configured || busy} class="rounded border border-gray-300 bg-white px-2 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">{$t('sf.loadModels')}</button><span class="self-center text-[11px] text-gray-600">{$t('sf.modelDependentCapabilities')}</span></div>
           <div class="grid grid-cols-2 gap-2">
-            <label class="text-xs font-medium text-gray-800">{$t('sf.timeoutSeconds')}<input type="number" min="5" max="180" bind:value={() => timeoutMs / 1000, value => timeoutMs = Number(value) * 1000} class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-gray-900" /></label>
-            <label class="text-xs font-medium text-gray-800">{$t('sf.maxOutputTokens')}<input type="number" min="64" max="8192" bind:value={maxOutputTokens} class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-gray-900" /></label>
+            <label class="text-xs font-medium text-gray-800">{$t('sf.timeoutSeconds')}<input type="number" min="5" max="600" bind:value={() => timeoutMs / 1000, value => timeoutMs = Number(value) * 1000} class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-gray-900" /></label>
+            <label class="text-xs font-medium text-gray-800">{$t('sf.maxOutputTokens')}<input type="number" min="64" max="65536" bind:value={maxOutputTokens} class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-gray-900" /></label>
             <label class="text-xs font-medium text-gray-800">{$t('sf.maxToolCalls')}<input type="number" min="0" max="20" bind:value={maxToolCalls} class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-gray-900" /></label>
             <label class="text-xs font-medium text-gray-800">{$t('sf.maxIterations')}<input type="number" min="1" max="8" bind:value={maxIterations} class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-gray-900" /></label>
           </div>

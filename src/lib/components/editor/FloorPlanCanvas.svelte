@@ -968,6 +968,40 @@
     _drawRooms(getCS(), currentFloor, detectedRooms, currentSelectedRoomId, showRoomLabels, showDimensions, dimSettings, roomPolygons);
   }
 
+  const SURFACE_FILL_COLORS: Record<string, string> = {
+    road: '#4b5563', driveway: '#9ca3af', path: '#d6c9a8', parking: '#6b7280',
+    garden: '#7fb069', lawn: '#7fb069', patio: '#d9c7a7', courtyard: '#c4b299',
+  };
+
+  /** Exterior surfaces, drawn first so rooms and walls sit on top of them. */
+  function drawSurfaces() {
+    if (!currentFloor?.surfaces?.length) return;
+    for (const surface of currentFloor.surfaces) {
+      if (!surface.polygon || surface.polygon.length < 3) continue;
+      ctx.beginPath();
+      surface.polygon.forEach((p, i) => {
+        const s = worldToScreen(p.x, p.y);
+        if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = surface.color || SURFACE_FILL_COLORS[surface.kind] || '#9ca3af';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(31,41,55,0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (surface.name) {
+        const cx = surface.polygon.reduce((sum, p) => sum + p.x, 0) / surface.polygon.length;
+        const cy = surface.polygon.reduce((sum, p) => sum + p.y, 0) / surface.polygon.length;
+        const c = worldToScreen(cx, cy);
+        ctx.font = `${Math.max(9, Math.min(14, 42 * zoom))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#111827';
+        ctx.fillText(surface.name, c.x, c.y);
+      }
+    }
+  }
+
   function drawAngleGuides(start: Point) {
     const s = worldToScreen(start.x, start.y);
     ctx.strokeStyle = '#3b82f640';
@@ -1264,6 +1298,7 @@
     const multiIds = currentSelectedIds;
     function isSelected(id: string) { return id === selId || multiIds.has(id); }
 
+    drawSurfaces();
     drawRooms();
     // Above the room fills, below this floor's own walls. Room floor textures
     // are opaque, so an underlay drawn before them vanishes the moment the

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Door, Room, Wall } from '$lib/models/types';
 import { buildSpatialGraph, reachableRooms, roomDistanceCm } from '$lib/utils/spatialGraph';
-import { executeTool } from '$lib/server/ai/tools';
+import { createDesignerMcp } from '$lib/server/ai/internalMcp';
 import type { ProjectContext } from '$lib/utils/projectContext';
 
 const wall: Wall = { id: 'shared', start: { x: 200, y: 0 }, end: { x: 200, y: 200 }, thickness: 12, height: 280, color: '#444' };
@@ -38,16 +38,25 @@ describe('SpaceForge spatial context', () => {
     expect(roomDistanceCm(graph, 'living-1', 'kitchen-1')).toBe(200);
   });
 
-  it('answers room adjacency from tool results using stable IDs and actual area values', () => {
+  it('answers scene queries via MCP get_scene using stable IDs and actual area values', async () => {
     const ctx = context([]);
-    expect(executeTool('get_room_adjacency', { roomId: 'living-1' }, ctx).result).toMatchObject([{ neighborId: 'kitchen-1', traversable: false, sharedBoundaryCm: 200 }]);
-    expect(executeTool('calculate_area', { roomIds: ['living-1'] }, ctx).result).toEqual([{ id: 'living-1', areaM2: 4, source: 'current detected room geometry', units: 'm²' }]);
+    const mcp = createDesignerMcp({ snapshot: ctx });
+    const scene = await mcp.callTool('get_scene', {});
+    const content = scene.content as { rooms: Array<{ id: string; areaM2: number }>; walls: Array<{ id: string }> };
+    expect(content.rooms).toMatchObject([{ id: 'living-1', areaM2: 4 }, { id: 'kitchen-1', areaM2: 4 }]);
+    expect(content.walls.map(wall => wall.id)).toContain('shared');
+    // Adjacency/traversability still comes from the spatial graph itself.
+    expect(ctx.graph.edges[0]).toMatchObject({ sharedBoundaryCm: 200, traversable: false });
+    expect([ctx.graph.edges[0].roomA, ctx.graph.edges[0].roomB].sort()).toEqual(['kitchen-1', 'living-1']);
   });
 
-  it('rejects unknown tool names and malformed stable-ID lists', () => {
+  it('rejects unknown tool names and malformed room IDs via MCP', async () => {
     const ctx = context([]);
-    expect(() => executeTool('execute_shell', {}, ctx)).toThrow('Tool is not allowed');
-    expect(() => executeTool('get_room_details', { roomIds: ['living-1', { path: 'x' }] }, ctx)).toThrow('stable IDs');
-    expect(executeTool('get_room_details', { roomIds: ['missing'] }, ctx).result).toMatchObject([{ error: 'Unknown room ID in current project revision.' }]);
+    const mcp = createDesignerMcp({ snapshot: ctx });
+    expect((await mcp.callTool('execute_shell', {})).isError).toBe(true);
+    expect((await mcp.callTool('get_scene', { roomId: 42 })).isError).toBe(true);
+    const missing = await mcp.callTool('get_scene', { roomId: 'missing' });
+    expect(missing.isError).toBe(true);
+    expect(missing.content).toMatchObject({ error: 'Unknown room: missing' });
   });
 });

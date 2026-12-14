@@ -254,3 +254,172 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   host still returns HTTP 200 with the legacy `open3dFloorplan` title; Firebase rollout is unverified.
 - [ ] Live provider vision validation: not run. No provider credentials or spending authorization
   were available in this environment.
+
+## Architectural intelligence enhancement (feat/architectural-intelligence)
+
+- [x] Root cause of ~99.84 m strip rooms confirmed: a 10,000 cm envelope equal-subdivided by the
+  row-grid generator (9984 cm cells after wall thickness), minimum-only validation, a dormant
+  cm-to-m label swap in `effectiveBrief`, unit-blind requirement ranges, and silent 100 m clamps.
+- [x] New `architecture_knowledge/` runtime modules (11 Markdown files) loaded server-side by
+  `src/lib/server/ai/knowledge.ts` (deterministic keyword/topic selection, 6,000-char cap, no
+  extra API calls) into the chat system prompt, `get_architectural_guidelines`, and the vision
+  extraction prompt. Provider, schemas and UI unchanged.
+- [x] Geometry fixes: cm brief normalization, unit-aware ranges, 60 m envelope / 15 m / 60 m2
+  occupied-room plausibility ceilings, plus `layoutQuality.ts` validator (aspect, strips,
+  overlaps, containment) wired into generation and scanned-candidate acceptance.
+- [x] Verification (Node 26, this machine): `npm run check` 0 errors; `npm test` 2,199 tests /
+  230 files passed; production build passed; browser generation spec 1/1. Knowledge strings
+  verified present in the built server bundle only.
+- [ ] Live provider generation tests (5 planned): not run. No provider credentials exist in this
+  environment (keys are server-session only by design); 0 live API calls consumed. Live behaviour
+  of the new prompts remains unverified until a provider is configured in the UI.
+
+### Live verification + generation quality follow-ups (same branch, local only)
+
+- [x] Live provider tests through the app API against a local custom proxy
+  (`subq/subq-savant-latest`): loopback HTTP custom endpoints now allowed only when the host is
+  in `SPACEFORGE_CUSTOM_AI_HOSTS` (HTTPS unchanged elsewhere). 7 chat sessions consumed
+  (5 planned prompts + user's "create a l shaped house" + 1 retry). Knowledge injection and
+  `get_architectural_guidelines` observed working; blank-reply bug found (tool iterations
+  exhausted before any text) and fixed with a bounded no-tools final synthesis request plus a
+  UI empty-reply fallback. `submit_requirements` tool description now spells out the exact
+  v1 shape and omit-optional-fields rule after observed field-by-field validation retries.
+- [x] Generation taste fix: role preferred-size defaults in the solver, programme-weighted
+  row/column subdivision (was equal cells — 49 m² bathroom in user screenshot), and
+  footprint-from-programme envelope sizing (Σ preferred ×1.30 capped by plot; tight plots
+  unchanged). Analysis denominators, critique evidence, candidate rendering and previews now
+  use building-envelope dims; UI disclosure updated (en/pt).
+- [x] `docs/AI_FUNCTIONS.md`: 1,950-line verified reference of all AI functions (5 flows,
+  provider/session security, 13 tools + submit_requirements schema, knowledge system,
+  generator internals, vision/ML, inspection/self-correction, limits table, live findings,
+  discrepancies). §20 D7 updated to resolved.
+- [x] Verification: `npm run check` 0 errors; `npm test` 2,205 tests / 230 files passed;
+  production build passed; browser generation spec 1/1. No push/PR per user instruction
+  (branch remains local; PR #13 from earlier commits untouched).
+
+### Internal MCP designer (feat/internal-mcp-designer, local)
+
+- [x] Direct AI-authored geometry: internal in-process MCP host (6 tools:
+  get_capabilities/get_scene/get_assets/apply_design/validate_design/get_screenshot-stub)
+  in `src/lib/server/ai/internalMcp.ts`; chat loop translates provider function calls to MCP,
+  breaks after one successful apply_design batch (one undo step, revision-checked client apply
+  via `designCommands` + `readProject` gate). JSON-text batch fallback retained.
+- [x] Single root `INSTRUCTIONS.md` designer prompt (372 lines) replaces the 11-file knowledge
+  loader and legacy instructions in the chat path; old 12 tools + submit_requirements removed
+  from chat (manual Generate/solver flow kept isolated). Local ML service deleted
+  (external-AI extraction only; start scripts simplified).
+- [x] Output/timeout bounds raised for reasoning models (32768+/600s in live test config;
+  validation caps 65536/600s) after live diagnosis: hidden reasoning deltas consumed the old
+  8192 cap before tool calls completed.
+- [x] Live tests (7-call budget exhausted, all via local SubQ proxy): complete-house prompt
+  SUCCEEDED through the app (1 apply_design, 72 ops, 8 derived rooms all reachable — verified
+  by offline re-apply); kitchen diagnostic emitted a valid tool call via direct proxy;
+  L-shaped prompt timed out twice client-side (no captured design); villa + Kerala prompts
+  NOT run (budget). No further live calls made.
+- [x] Offline: targeted suites green (internal-mcp 17, design-commands 21, scene-screenshot 16,
+  spatial-context, security bounds updated); browser assistant spec passes after repairing
+  pre-existing PR#12 flow drift (Connect-API step, Prompt Only mode, panel auto-open race).
+  Independent QA verdict was BLOCK on the two-batch workflow; resolved by enforcing
+  single-batch end-to-end. Remaining QA minors documented in PR description.
+
+### Stabilization round (feat/internal-mcp-designer, local until push)
+
+- [x] Room labelling (`label_room` by roomId/anchor, applied after derivation; warnings on miss),
+  native `surfaces` exterior polygons (types/validation/2D+3D/SVG rendering, bridge collection),
+  rotation/scale/height bounds, context-fidelity passthrough (curvePoint, heights, scale unscaling).
+- [x] Reliability: per-iteration latest-snapshot token accounting with reasoningTokens separated,
+  progress-stage SSE events in the assistant UI, structured scene trimming, visual-review
+  attachment caps/append semantics, truncated-JSON correction message, mocked-provider
+  chat-route tests (4). Tool schemas slimmed ~22%; capabilities summary 681 chars.
+- [x] Offline: check 0 errors; full suite 2,281 tests pass; production build passes; browser
+  assistant + generation specs pass. `assistant-shares` flake = Vitest 5s default timeout under
+  parallel load (passes isolated/full re-runs; no shared state found).
+- [ ] Live tests (fresh 7-call budget, local SubQ proxy, all via app chat API): T1 kitchen
+  5x4m APPLIED+VERIFIED (19 ops, labelled Kitchen 20 m2, reachable). T2 L-shaped house x3
+  attempts and T3 villa, T4 Kerala each hit the 600s deadline inside provider reasoning;
+  T5 unseen in-law-suite prompt consumed all 65,536 output tokens as reasoning (65,516)
+  before any tool call. Budget exhausted 7/7; no designs captured for T2-T5. Whole-house
+  prompts on this endpoint currently exceed reasonable latency in hidden reasoning
+  (reasoning_effort is ignored by the proxy for savant-latest); smaller/scoped designs work.
+
+### Reliability/latency round (no live calls made)
+
+- [x] Official SubQ docs verified: Chat Completions `reasoning_effort` low|high|max (default
+  high, cannot be off), reasoning billed as output, temperature 1/omitted only. Snap is a
+  Decisions-API model, not a generation model (never used as one here).
+- [x] Proxy comparison (metadata only): localhost:20128 reports
+  `thinkingEffortSupported:false` for savant entries and live streams showed reasoning
+  unchanged with `reasoning_effort=low` sent — the proxy appears to drop/ignore the parameter
+  and run upstream at default effort. Client forwarding is now scoped exactly (native subq
+  provider or Savant-named model, stream + connection-test paths) and unit-tested.
+- [x] Prompt trim: removed duplicated MCP capabilities summary from the system prompt
+  (INSTRUCTIONS.md + tool schemas already carry it); added compact-command directive
+  (short ids, omit defaults). Defaults raised to 8192 output tokens / 180s timeout.
+- [x] Offline: check 0 errors; full suite 2,282 tests pass; production build passes.
+  NO live API calls this round — 3-call verification (house, L-shaped+parking/garden,
+  visual correction) awaits explicit user authorization.
+
+### Final verification round (3 authorized live calls, local proxy)
+
+- [x] Call 1 `gc/gemini-2.5-flash` house: provider stream failed generically in 20.8s
+  (no geometry; likely gc-pool auth/stream issue — model metadata exists but chat path failed).
+- [x] Call 2 `openrouter/openrouter/free` house (117.9s): APPLIED after two in-turn
+  validation corrections (label_room both-fields, door position 0). 35 ops; offline re-apply:
+  5 rooms (Bedroom2 7.2, Living/Dining 17.5, Master 9.0, Bathroom2 22.5, Room5 6.8 m2),
+  furniture all inside rooms, lawn surface; BUT 3/5 rooms unreachable (only 3 doors),
+  1 generic label, kitchen squeezed into Living corner, only 2 windows. Pipeline works;
+  this generation's architecture is poor. Usage cum: in 29,733 / out 7,117 (reasoning 2,577).
+- [x] Call 3 visual correction on Call-2 design (212.4s, screenshot PNG + scene context):
+  targeted ops only (remove wrong door, add 3 doors, 1 label attempt).achieved: ALL rooms
+  reachable now; label missed (roomId churn — anchor preferred, INSTRUCTIONS updated offline).
+  Usage cum: in 23,805 / out 20,174 (reasoning 19,985). Screenshot before/after inspected (SVG render).
+- [x] Official SubQ credentials: none configured in env/.env (only proxy available);
+  Savant via proxy previously exhausted reasoning budgets on whole-house prompts — not retried.
+  3D live screenshot: not captured this round (2D SVG renders inspected; 3D path covered by existing tests).
+- [x] Offline after fixes: check 0 errors; targeted suites 60 pass; build passes. Budget 3/3 used, no further live calls.
+
+### Quality round: connectivity gates + live model evaluation
+
+- [x] Connectivity validation: design-changing batches must leave every enclosed room
+  reachable from an exterior entrance (multi-source BFS; duplex-safe, ensuite-ok);
+  doorless design batches are errors; furniture-only legacy batches warn only.
+  Duplicate labels on one enclosed room are errors (unpartitioned-design guard).
+  Dimension/label/furniture-overlap issues are warnings surfaced to the model.
+- [x] 3D defect fixed: exterior surfaces z-fought the site floor (raised +2cm, DoubleSide;
+  room floors DoubleSide against winding culling). Verified via Playwright harness:
+  real captured project renders in 2D and 3D, lawn surface visible.
+- [x] Captured live ops pinned as regression fixture (`tests/fixtures/live-house-v1.json` +
+  `live-fixture-regression.test.ts`): original batch now rejected (unreachable + duplicate
+  labels), corrected geometry reachable.
+- [x] Live this round (local proxy): llama-3.3-70b stream-fails via proxy; gc/flash pools
+  stream-fail; openrouter/free timed out once (600s); oc/nemotron-3.5-lightning-free:
+  S1 2-bed applied (77s, reachable, labelled; 1 bedroom missing, furniture overlaps),
+  S3 kitchen applied after gate-forced door correction (41s, Kitchen 20m2 reachable),
+  S2 3-bed failed convergence (unpartitioned labels / malformed args across 3 attempts).
+  Proxy process then died (connection refused) — S2 retry, L-shaped, courtyard, Kerala,
+  villa, modification, visual-correction and sealed duplex scenarios remain UNRUN pending
+  proxy restart. No further live calls made after proxy loss.
+- [x] Offline: check 0 errors; full suite 2,297 tests pass; production build passes.
+
+### Quality verification round (proxy restarted; unlimited API, ~10 scenarios)
+
+- [x] Requirement-completeness gate in apply_design/validate_design: prompt bedroom/bathroom
+  counts (incl. per-unit duplex multiplier) checked against labelled derived rooms; kitchen
+  required when named on creation prompts. Severe furniture overlap (>25%, non-decor) is now
+  an error for design-changing batches. get_scene tolerates roomId:null.
+- [x] Live (oc/nemotron-3.5-lightning-free primary; oc/deepseek-v4.1-flash-free best single
+  whole-house result; nvidia/ and gc/ pools stream-fail via this proxy; openrouter/free
+  high-variance 51-600s): S1 2-bed applied (reachable, labelled; 1 bedroom only, furniture
+  overlaps), S3 kitchen applied after gate correction (20m2 labelled reachable), S2 3-bed
+  FAILED convergence across 4 attempts/models (unpartitioned labels, malformed args),
+  S6 Kerala APPLIED via openrouter/free (102 ops, 9 labelled rooms incl Veranda, all
+  reachable, road/path/driveway/lawn/garden surfaces), S7 villa APPLIED via openrouter/free
+  (95 ops, 8 rooms, road-driveway-parking chain connected), S8 modification APPLIED
+  (2 targeted ops on S6, preserved geometry), S9 visual correction APPLIED (targeted
+  furniture/door/window fixes from screenshot, warnings cleared), S10 sealed duplex
+  APPLIED via openrouter/free (6 rooms exactly as specified, party wall doorless,
+  multi-source reachable). S4 L-shaped and S5 courtyard FAILED after multiple attempts
+  across models (reasoning-cap exhaustion / 600s timeouts / duplicate-label loops).
+- [x] Offline: check 0 errors; full suite 2,300 tests pass (1 fixture expectation updated
+  for overlap gate); production build passes. 3D verified previous round via harness
+  (surfaces z-fight fixed); this round 2D SVG renders inspected for S6/S7/S10.

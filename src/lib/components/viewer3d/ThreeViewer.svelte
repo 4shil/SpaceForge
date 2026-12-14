@@ -1298,6 +1298,35 @@
     }
   }
 
+  const SURFACE_COLORS_3D: Record<string, number> = {
+    road: 0x4b5563, driveway: 0x9ca3af, path: 0xd6c9a8, parking: 0x6b7280,
+    garden: 0x7fb069, lawn: 0x7fb069, patio: 0xd9c7a7, courtyard: 0xc4b299,
+  };
+
+  /** Flat exterior surface meshes at ground level; Shape uses (x, -y) like the room floors. */
+  function addSurfaceMeshes(floor: Floor, group: THREE.Group, yOffset = 0) {
+    for (const surface of floor.surfaces ?? []) {
+      if (!surface.polygon || surface.polygon.length < 3) continue;
+      const shape = new THREE.Shape();
+      shape.moveTo(surface.polygon[0].x, -surface.polygon[0].y);
+      for (let i = 1; i < surface.polygon.length; i++) shape.lineTo(surface.polygon[i].x, -surface.polygon[i].y);
+      shape.closePath();
+      const color = surface.color ? new THREE.Color(surface.color) : (SURFACE_COLORS_3D[surface.kind] ?? 0x9ca3af);
+      const mat = new THREE.MeshStandardMaterial({
+        // DoubleSide: polygon winding is model-authored and may be CW or CCW.
+        color, roughness: 0.95, side: THREE.DoubleSide, ...depthOffset(DEPTH_ORDER.basePlane),
+      });
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+      mesh.userData.renderMaterial = 'floor';
+      mesh.rotation.x = -Math.PI / 2;
+      // Raised 2cm above the site floor (which sits at yOffset+0.5 with the same
+      // depth level) — coplanar surfaces z-fight and lose intermittently (3D harness finding).
+      mesh.position.y = yOffset + 2.5;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+  }
+
   function buildWalls(floor: Floor) {
     wallHighlight.clear();
     clearGroup(wallGroup);
@@ -1719,6 +1748,9 @@
       if (model) { model.userData.pick = { kind: 'furniture', id: fi.id } satisfies PickTag; wallGroup.add(model); }
     }
 
+    // Exterior surfaces under the room slabs
+    addSurfaceMeshes(floor, wallGroup);
+
     // Room floors with materials + floating labels
     const FALLBACK_ROOM_COLORS = [0xbfdbfe, 0xfde68a, 0xbbf7d0, 0xfecaca, 0xddd6fe, 0xa5f3fc, 0xfed7aa];
     // Resolve labels and materials from this floor, including after a 3D floor switch.
@@ -1816,6 +1848,8 @@
       }
 
       Object.assign(material, depthOffset(DEPTH_ORDER.roomFloor));
+      // Polygon winding varies by room; FrontSide culling made some room floors invisible from above.
+      material.side = THREE.DoubleSide;
       const mesh = new THREE.Mesh(geo, material);
       // Rotate to lie on XZ plane, slightly above base floor
       mesh.userData.renderMaterial = 'floor';
@@ -2017,6 +2051,8 @@
     }
 
     }
+    addSurfaceMeshes(floor, group, yOffset);
+
     // Match active-floor footprints instead of bridging recesses and separate rooms.
     const rooms = resolveRoomGeometry(floor);
     const holes = roomHoles(rooms.map(r => r.polygon));

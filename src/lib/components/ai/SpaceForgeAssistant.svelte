@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { currentProject, activeFloor, updateArchitecturalRequirements, updateDesignRequirements } from '$lib/stores/project';
+  import { currentProject, activeFloor, updateArchitecturalRequirements, updateDesignRequirements, afterUndoGroup, applyExternalProject } from '$lib/stores/project';
   import { createProjectContext } from '$lib/utils/projectContext';
   import { validateArchitecturalRequirements, type ArchitecturalRequirements } from '$lib/models/architecturalRequirements';
+  import { applyDesignOpsToProject, parseDesignOperations } from '$lib/models/designCommands';
+  import { captureFloorPng } from '$lib/utils/sceneScreenshot';
   import { t } from '$lib/i18n';
 
   type ChatMessage = { id: number; role: 'user' | 'assistant'; text: string; tools: Array<{ name: string; state: string; error?: string }> };
@@ -15,10 +17,12 @@
   let sending = $state(false);
   let error = $state('');
   let status = $state('');
-  let usage = $state<{ inputTokens: number; outputTokens: number; totalTokens: number; source: string } | null>(null);
+  let usage = $state<{ inputTokens: number; outputTokens: number; reasoningTokens?: number; totalTokens: number; source: string } | null>(null);
   let controller: AbortController | null = null;
   let nextId = 1;
   let activeRevision: string | null = null;
+  let designApplied = false;
+  let capturingReview = $state(false);
   let lastProjectId: string | null = null;
   const stopProject = currentProject.subscribe(project => {
     if (!project) { lastProjectId = null; messages = []; return; }
@@ -31,7 +35,7 @@
         nextId = messages.reduce((max, item) => Math.max(max, item.id ?? 0), 0) + 1;
       } catch { messages = []; }
     }
-    if (!activeRevision) return;
+    if (!activeRevision || designApplied) return;
     const context = createProjectContext(project, project.floors.find(floor => floor.id === project.activeFloorId) ?? project.floors[0] ?? null);
     if (context?.project.revision !== activeRevision) { controller?.abort(); status = 'The project changed. The request was cancelled so the next answer uses current geometry.'; }
   });
@@ -82,7 +86,7 @@
     const project = $currentProject, floor = $activeFloor;
     const context = createProjectContext(project, floor);
     if (!context) { error = 'Open a project before asking the assistant.'; return; }
-    error = ''; status = ''; usage = null; sending = true; activeRevision = context.project.revision;
+    error = ''; status = ''; usage = null; sending = true; activeRevision = context.project.revision; designApplied = false;
     const userMessage: ChatMessage = { id: nextId++, role: 'user', text, tools: [] };
     const assistantMessage: ChatMessage = { id: nextId++, role: 'assistant', text: '', tools: [] };
     messages = [...messages, userMessage, assistantMessage]; prompt = '';
@@ -101,7 +105,12 @@
           const event = block.match(/^event: ([^\r\n]+)/m)?.[1], dataText = block.match(/^data: (.+)$/m)?.[1];
           if (!event || !dataText) continue;
           const data = JSON.parse(dataText);
-          if (event === 'message.delta') assistantMessage.text += data.text;
+          if (event === 'message.progress') {
+            const stageKeys = { preparing: 'sf.stagePreparing', designing: 'sf.stageDesigning', validating: 'sf.stageValidating', applying: 'sf.stageApplying', completed: 'sf.stageCompleted' } as const;
+            const stageKey = stageKeys[data.stage as keyof typeof stageKeys];
+            if (stageKey && sending) status = $t(stageKey);
+          }
+          else if (event === 'message.delta') assistantMessage.text += data.text;
           else if (event === 'tool.started') assistantMessage.tools.push({ name: data.label, state: 'running' });
           else if (event === 'tool.completed') { const tool = [...assistantMessage.tools].reverse().find(item => item.name === data.name.replaceAll('_', ' ') && item.state === 'running'); if (tool) tool.state = 'complete'; }
           else if (event === 'tool.failed') { const tool = [...assistantMessage.tools].reverse().find(item => item.name === data.name.replaceAll('_', ' ') && item.state === 'running'); if (tool) { tool.state = 'failed'; tool.error = data.error; } }
@@ -109,9 +118,39 @@
             const current = createProjectContext($currentProject, $activeFloor);
             if (current && current.project.id === data.projectId && current.project.revision === data.revision) updateArchitecturalRequirements(data.requirements as ArchitecturalRequirements);
             else status = 'Requirements were not saved because this project changed while the assistant was responding.';
+          } else if (event === 'design.applied') {
+            const current = createProjectContext($currentProject, $activeFloor);
+            if (!current || current.project.id !== data.projectId || current.project.revision !== data.baseRevision) {
+              status = $t('sf.designStaleRevision');
+            } else {
+              const parsed = parseDesignOperations(data.operations);
+              const operations = parsed.operations;
+              if (parsed.errors.length || !operations) {
+                error = parsed.errors.join('; ') || 'AI design could not be applied.';
+              } else {
+                try {
+                  const floorId = current.project.activeFloorId;
+                  let stale = false;
+                  await afterUndoGroup(() => {
+                    const liveProject = $currentProject;
+                    const fresh = createProjectContext(liveProject, $activeFloor);
+                    if (!liveProject || !fresh || fresh.project.id !== data.projectId || fresh.project.revision !== data.baseRevision) { stale = true; return false; }
+                    const result = applyDesignOpsToProject($state.snapshot(liveProject), floorId, operations);
+                    designApplied = true;
+                    activeRevision = null;
+                    return applyExternalProject(result.project, 'AI design');
+                  });
+                  status = stale ? $t('sf.designStaleRevision') : $t('sf.designApplied');
+                } catch (cause) {
+                  error = cause instanceof Error ? cause.message : 'AI design could not be applied.';
+                }
+              }
+            }
+          } else if (event === 'design.failed') {
+            error = typeof data.error === 'string' && data.error ? data.error : 'AI design failed.';
           } else if (event === 'usage.updated') usage = data;
           else if (event === 'request.failed') throw new Error(data.error);
-          else if (event === 'message.completed') { status = data.revision === activeRevision ? '' : 'The response used an earlier project revision.'; }
+          else if (event === 'message.completed') { if (!designApplied) status = data.revision === activeRevision ? '' : 'The response used an earlier project revision.'; }
         }
         if (done) break;
       }
@@ -121,6 +160,32 @@
     } finally { sending = false; controller = null; activeRevision = null; await checkConnection(); }
   }
   function cancel() { controller?.abort(); }
+  async function reviewVisually() {
+    const floor = $activeFloor;
+    if (!floor || sending || capturingReview || !configured) return;
+    if (images.length >= 2) { error = $t('sf.reviewTooLarge'); return; }
+    capturingReview = true;
+    error = '';
+    try {
+      const dataUrl = await captureFloorPng($state.snapshot(floor));
+      const attachedChars = images.reduce((total, image) => total + image.dataUrl.length, 0);
+      if (dataUrl.length > 1_800_000 || attachedChars + dataUrl.length > 3_500_000) { error = $t('sf.reviewTooLarge'); return; }
+      images = [...images, { name: 'rendered-plan.png', dataUrl }];
+      const instruction = 'Review this rendered plan and correct problems with apply_design operations.';
+      const userPrefix = prompt.trim();
+      const combined = userPrefix ? `${userPrefix}\n${instruction}` : instruction;
+      if (combined.length <= 3800) prompt = combined;
+      else {
+        const suffix = `\n${instruction}`;
+        const budget = Math.max(0, 3800 - suffix.length - 1);
+        prompt = `${userPrefix.slice(0, budget)}…${suffix}`;
+      }
+      capturingReview = false;
+      await send();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'The rendered plan could not be captured.';
+    } finally { capturingReview = false; }
+  }
   function removeImage(index: number) { images = images.filter((_, i) => i !== index); }
   function retryLastTextRequest() {
     const previous = messages.at(-2);
@@ -193,7 +258,7 @@
     {#each messages as message (message.id)}
       <article class="text-xs leading-5" class:assistant-message={message.role === 'assistant'}>
         <p class="mb-1 text-[9px] font-bold uppercase tracking-[.1em] text-[var(--sf-muted)]">{message.role === 'user' ? $t('sf.you') : 'SPACEFORGE'}</p>
-        {#if message.role === 'assistant' && !message.text && sending}<p class="text-[var(--sf-muted)]">{$t('sf.thinking')}</p>{:else}<p class="whitespace-pre-wrap break-words">{message.text}</p>{/if}
+        {#if message.role === 'assistant' && !message.text && sending}<p class="text-[var(--sf-muted)]">{$t('sf.thinking')}</p>{:else if message.role === 'assistant' && !message.text}<p class="text-[var(--sf-muted)]">{$t('sf.emptyAssistantReply')}</p>{:else}<p class="whitespace-pre-wrap break-words">{message.text}</p>{/if}
         {#if message.tools.length}<div class="mt-2 space-y-1">{#each message.tools as tool}<div class="flex items-center gap-2 border-l-2 border-[var(--sf-accent)] pl-2 text-[10px] text-[var(--sf-muted)]"><span>{tool.state === 'complete' ? '✓' : tool.state === 'failed' ? '!' : '…'}</span><span>{tool.name}</span>{#if tool.error}<span>{tool.error}</span>{/if}</div>{/each}</div>{/if}
       </article>
     {/each}
@@ -207,7 +272,7 @@
     <label class="sf-kicker mb-1 block" for="assistant-prompt">{$t('sf.yourRequest')}</label>
     <textarea id="assistant-prompt" bind:value={prompt} disabled={!configured || sending} rows="3" maxlength="4000" placeholder={$t(configured ? 'sf.promptPlaceholder' : 'sf.promptDisabled')} class="sf-assistant-input w-full"></textarea>
     <p class="mt-1 text-[9px] leading-4 text-[var(--sf-muted)]">{$t('sf.referenceImageDisclosure')}</p>
-    <div class="mt-2 flex items-center gap-2"><label class="cursor-pointer border border-[var(--sf-border)] px-2.5 py-2 text-[11px]">{$t('sf.attachImage')}<input aria-label={$t('sf.attachImage')} type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={!configured || sending} onchange={attach} class="sr-only" /></label><div class="flex-1"></div>{#if sending}<button type="button" onclick={cancel} class="border border-[var(--sf-border)] px-3 py-2 text-[11px]">{$t('sf.cancelRequest')}</button>{:else}<button type="submit" disabled={!configured || !prompt.trim()} class="sf-send px-3 py-2">{$t('sf.sendRequest')}</button>{/if}</div>
+    <div class="mt-2 flex items-center gap-2"><label class="cursor-pointer border border-[var(--sf-border)] px-2.5 py-2 text-[11px]">{$t('sf.attachImage')}<input aria-label={$t('sf.attachImage')} type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={!configured || sending} onchange={attach} class="sr-only" /></label><button type="button" onclick={() => void reviewVisually()} disabled={!configured || sending || capturingReview || !$activeFloor?.walls.length} class="border border-[var(--sf-border)] px-2.5 py-2 text-[11px] disabled:opacity-45">{$t('sf.visualReview')}</button><div class="flex-1"></div>{#if sending}<button type="button" onclick={cancel} class="border border-[var(--sf-border)] px-3 py-2 text-[11px]">{$t('sf.cancelRequest')}</button>{:else}<button type="submit" disabled={!configured || !prompt.trim()} class="sf-send px-3 py-2">{$t('sf.sendRequest')}</button>{/if}</div>
   </form>
 </section>
 

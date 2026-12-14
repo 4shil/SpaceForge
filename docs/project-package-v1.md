@@ -152,6 +152,12 @@ Web furniture `elevation` (height of the item's bottom above its floor, cm) has 
 native slot. It stays in `web.json` and survives package returns like other
 web-only fields; iPhone previews draw the item on its floor.
 
+Floor `surfaces` (optional; native exterior polygons for roads, driveways,
+paths, parking, gardens, lawns, patios and courtyards: `{id, kind, polygon,
+name?, color?}` in plan centimetres) is a web-native field like `elevation`:
+it is validated on read, preserved in web project files, and omitted from
+native projections (older readers ignore the optional field).
+
 Native focused tests and web package/category tests pass. Actual cross-platform
 UI/package height qualification and broader regression results remain tracked in
 NEXT and STATUS; the reflection qualification does not prove height qualification.

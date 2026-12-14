@@ -20,12 +20,21 @@ describe('layout analysis', () => {
     expect(result.overallScore).toBeGreaterThanOrEqual(0);
     expect(result.overallScore).toBeLessThanOrEqual(100);
     expect(result.coverage).toBeGreaterThan(0);
-    expect(result.values.envelopeAreaM2).toBe(120);
+    // Envelope is footprint-sized from the programme (<= plot 12x10 m = 120 m2).
+    const envelopePoints = list[0].buildingEnvelope;
+    const envelopeArea = (Math.max(...envelopePoints.map(p => p.x)) - Math.min(...envelopePoints.map(p => p.x)))
+      * (Math.max(...envelopePoints.map(p => p.y)) - Math.min(...envelopePoints.map(p => p.y))) / 10_000;
+    expect(result.values.envelopeAreaM2).toBeCloseTo(envelopeArea, 6);
+    expect(envelopeArea).toBeLessThanOrEqual(120);
     expect(result.values.usableRoomAreaM2).toBeGreaterThan(0);
     expect(result.values.enclosedClearAreaM2).toBeGreaterThan(result.values.usableRoomAreaM2);
     expect(result.metrics.find(metric => metric.id === 'privacy')?.rawValue).toBeGreaterThan(0);
     expect(result.metrics.find(metric => metric.id === 'exteriorAccess')?.normalizedScore).toBe(100);
-    expect(result.metrics.find(metric => metric.id === 'preferences')?.normalizedScore).toBeNull();
+    // Preferred room sizes now have role defaults, so the preferences metric is scored.
+    const preferenceScore = result.metrics.find(metric => metric.id === 'preferences')?.normalizedScore;
+    expect(typeof preferenceScore).toBe('number');
+    expect(preferenceScore).toBeGreaterThanOrEqual(0);
+    expect(preferenceScore!).toBeLessThanOrEqual(100);
   });
 
   it('renormalizes weights when metrics are unavailable and ranks only valid candidates', async () => {

@@ -6,7 +6,7 @@
  * separate and no critique can waive the Phase 3 hard validator.
  */
 import type { CandidateAnalysis, LayoutRecommendation } from '$lib/models/layoutAnalysis';
-import type { CardinalSide, LayoutCandidate, LayoutStrategy, SoftObjectiveWeights } from '$lib/models/layoutCandidate';
+import { candidateEnvelopeSize, type CardinalSide, type LayoutCandidate, type LayoutStrategy, type SoftObjectiveWeights } from '$lib/models/layoutCandidate';
 
 export const CRITIQUE_CATEGORIES = [
   'room-arrangement', 'privacy', 'circulation', 'room-proportions',
@@ -79,7 +79,7 @@ function noUnverifiedMeasurement(text: string, field: string) {
 /** Canonical measurement evidence available for this exact candidate. */
 export function candidateGeometryEvidence(candidate: LayoutCandidate): string[] {
   const evidence = [
-    `Configured envelope: ${candidate.plotConstraints.widthCm} cm × ${candidate.plotConstraints.depthCm} cm.`,
+    `Building envelope: ${candidateEnvelopeSize(candidate).widthCm} cm × ${candidateEnvelopeSize(candidate).depthCm} cm.`,
     ...candidate.rooms.map(room => `Room ${room.id}: clear dimensions ${room.clear.width} cm × ${room.clear.depth} cm; clear area ${room.clear.areaM2} m².`),
     ...candidate.walls.map(wall => {
       const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
@@ -237,7 +237,7 @@ export function deterministicLocalCritique(candidate: LayoutCandidate, analysis:
   for (const recommendation of analysis.recommendations) {
     if (recommendation.metric === 'privacy') add(recommendation, { op: 'set-strategy', strategy: 'privacy' }, 'Strategy change is a heuristic; it may not improve privacy and will be rejected if the score regresses.');
     else if (recommendation.metric === 'spaceEfficiency') add(recommendation, { op: 'set-strategy', strategy: 'compact' }, 'Compact search is a heuristic and may trade preferred-area fit for less circulation.');
-    else if (recommendation.metric === 'preferences') add(recommendation, { op: 'set-soft-objectives', weights: { preferredArea: 0.4, adjacency: 0.6 } }, 'Soft-objective weighting is a heuristic; no architectural quality is guaranteed.');
+    else if (recommendation.metric === 'preferences') add(recommendation, { op: 'set-soft-objectives', weights: { preferredArea: 0.4, adjacency: 0.6 } }, 'Soft-objective weighting is a heuristic; no architectural quality is assured.');
     else add(recommendation, null, 'No reliably validated correction operation exists for this observation in the current engine.');
   }
   const scoreText = analysis.overallScore === null ? 'no aggregate score (invalid candidate)' : `${analysis.overallScore.toFixed(1)}/100 weighted heuristic score with ${(analysis.coverage * 100).toFixed(0)}% metric coverage`;

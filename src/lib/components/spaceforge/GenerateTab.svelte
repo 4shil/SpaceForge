@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import type { CandidateAnalysis } from '$lib/models/layoutAnalysis';
-  import type { LayoutCandidate } from '$lib/models/layoutCandidate';
+  import { candidateEnvelopeSize, type LayoutCandidate } from '$lib/models/layoutCandidate';
   import type { DesignRequirements } from '$lib/models/designRequirements';
   import { openingSegment, roomCenter, roomRoleFill, strategyLabelKey } from './workspaceMetrics';
 
@@ -99,8 +99,8 @@
           <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showFindings} />{$t('sf.overlayFindings')}</label>
         </div>
         <div class="overflow-hidden border border-gray-100 bg-white p-2">
-          <svg viewBox={`0 0 ${selectedCandidate.plotConstraints.widthCm} ${selectedCandidate.plotConstraints.depthCm}`} role="img" aria-label={$t('spaceforge.generation.preview')} class="mx-auto block max-h-[300px] w-full">
-            <rect x="0" y="0" width={selectedCandidate.plotConstraints.widthCm} height={selectedCandidate.plotConstraints.depthCm} fill="#ffffff" />
+          <svg viewBox={`0 0 ${candidateEnvelopeSize(selectedCandidate).widthCm} ${candidateEnvelopeSize(selectedCandidate).depthCm}`} role="img" aria-label={$t('spaceforge.generation.preview')} class="mx-auto block max-h-[300px] w-full">
+            <rect x="0" y="0" width={candidateEnvelopeSize(selectedCandidate).widthCm} height={candidateEnvelopeSize(selectedCandidate).depthCm} fill="#ffffff" />
             {#each selectedCandidate.rooms as room (room.id)}
               <rect x={room.rect.x} y={room.rect.y} width={room.rect.width} height={room.rect.depth} fill={showZones ? roomRoleFill(room.role) : '#ffffff'} />
             {/each}
@@ -119,8 +119,8 @@
               {/if}
             {/each}
             {#each selectedCandidate.rooms as room (room.id)}
-              <text x={room.rect.x + room.rect.width / 2} y={room.rect.y + room.rect.depth / 2 - 7} text-anchor="middle" dominant-baseline="middle" fill="#30343b" font-size={Math.min(selectedCandidate.plotConstraints.widthCm, selectedCandidate.plotConstraints.depthCm) / 55} font-family="sans-serif">{room.name}</text>
-              <text x={room.rect.x + room.rect.width / 2} y={room.rect.y + room.rect.depth / 2 + Math.min(selectedCandidate.plotConstraints.widthCm, selectedCandidate.plotConstraints.depthCm) / 30} text-anchor="middle" dominant-baseline="middle" fill="#60656d" font-size={Math.min(selectedCandidate.plotConstraints.widthCm, selectedCandidate.plotConstraints.depthCm) / 75} font-family="sans-serif">{room.clear.areaM2.toFixed(1)} m²</text>
+              <text x={room.rect.x + room.rect.width / 2} y={room.rect.y + room.rect.depth / 2 - 7} text-anchor="middle" dominant-baseline="middle" fill="#30343b" font-size={Math.min(candidateEnvelopeSize(selectedCandidate).widthCm, candidateEnvelopeSize(selectedCandidate).depthCm) / 55} font-family="sans-serif">{room.name}</text>
+              <text x={room.rect.x + room.rect.width / 2} y={room.rect.y + room.rect.depth / 2 + Math.min(candidateEnvelopeSize(selectedCandidate).widthCm, candidateEnvelopeSize(selectedCandidate).depthCm) / 30} text-anchor="middle" dominant-baseline="middle" fill="#60656d" font-size={Math.min(candidateEnvelopeSize(selectedCandidate).widthCm, candidateEnvelopeSize(selectedCandidate).depthCm) / 75} font-family="sans-serif">{room.clear.areaM2.toFixed(1)} m²</text>
             {/each}
           </svg>
         </div>
