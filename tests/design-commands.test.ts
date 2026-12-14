@@ -303,4 +303,184 @@ describe('syntheticProjectFromContext', () => {
     expect(synthetic.floors[0].furniture[0].color).toBeUndefined();
     expect(synthetic.floors[0].furniture[0].elevation).toBeUndefined();
   });
+
+  it('passes wall start/end heights and surfaces through from context', () => {
+    const ctx = fakeCtx({
+      walls: [{ id: 'cw1', start: { x: 0, y: 0 }, end: { x: 400, y: 0 }, lengthCm: 400, thicknessCm: 15, heightCm: 280, startHeightCm: 180, endHeightCm: 320, roomIds: [], exterior: true, curved: false, curvePoint: null }],
+      surfaces: [{ id: 's1', kind: 'garden', polygon: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], name: 'Back garden', color: '#00ff00' }],
+    });
+    const synthetic = syntheticProjectFromContext(ctx);
+    expect(synthetic.floors[0].walls[0]).toMatchObject({ height: 280, startHeight: 180, endHeight: 320 });
+    expect(synthetic.floors[0].surfaces).toEqual([
+      { id: 's1', kind: 'garden', polygon: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], name: 'Back garden', color: '#00ff00' },
+    ]);
+  });
+});
+
+describe('rotation and size bounds', () => {
+  it('normalizes rotationDeg into [0, 360) at parse time', () => {
+    const ops = mustParse([
+      { op: 'place_furniture', catalogId: 'sofa', x: 0, y: 0, rotationDeg: 450 },
+      { op: 'move_furniture', id: 'f1', rotationDeg: -90 },
+    ]);
+    expect(ops[0]).toMatchObject({ rotationDeg: 90 });
+    expect(ops[1]).toMatchObject({ rotationDeg: 270 });
+    const applied = applyDesignOpsToProject(emptyProject(), 'f1', ops.slice(0, 1));
+    expect(applied.project.floors[0].furniture[0].rotation).toBe(90);
+  });
+
+  it('rejects scale outside 0.1..10', () => {
+    const big = parseDesignOperations([{ op: 'place_furniture', catalogId: 'sofa', x: 0, y: 0, scale: 20 }]);
+    expect(big.operations).toBeNull();
+    expect(big.errors.join(' ')).toMatch(/scale must be between 0\.1 and 10/);
+    const small = parseDesignOperations([{ op: 'move_furniture', id: 'f1', scale: 0.05 }]);
+    expect(small.operations).toBeNull();
+    expect(small.errors.join(' ')).toMatch(/scale must be between 0\.1 and 10/);
+  });
+
+  it('rejects wall heightCm outside 50..600 and window heights outside their ranges', () => {
+    const wall = parseDesignOperations([{ op: 'create_wall', id: 'w1', start: { x: 0, y: 0 }, end: { x: 10, y: 0 }, heightCm: 2000 }]);
+    expect(wall.operations).toBeNull();
+    expect(wall.errors.join(' ')).toMatch(/heightCm must be between 50 and 600/);
+    const win = parseDesignOperations([{ op: 'add_window', wallId: 'w1', heightCm: 500, sillHeightCm: 400 }]);
+    expect(win.operations).toBeNull();
+    expect(win.errors.join(' ')).toMatch(/heightCm must be between 30 and 400/);
+    expect(win.errors.join(' ')).toMatch(/sillHeightCm must be between 0 and 300/);
+  });
+
+  it('rejects furniture widthCm/depthCm outside 10..10000', () => {
+    const result = parseDesignOperations([{ op: 'place_furniture', catalogId: 'sofa', x: 0, y: 0, widthCm: 5, depthCm: 20000 }]);
+    expect(result.operations).toBeNull();
+    expect(result.errors.join(' ')).toMatch(/widthCm must be between 10 and 10000/);
+    expect(result.errors.join(' ')).toMatch(/depthCm must be between 10 and 10000/);
+  });
+});
+
+describe('surface ops', () => {
+  const gardenPolygon = [{ x: 0, y: 400 }, { x: 400, y: 400 }, { x: 400, y: 700 }, { x: 0, y: 700 }];
+
+  it('creates, updates and removes a surface', () => {
+    const ops = mustParse([
+      { op: 'create_surface', id: 'garden1', kind: 'garden', polygon: gardenPolygon, name: 'Back garden' },
+    ]);
+    const created = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(created.project.floors[0].surfaces).toEqual([
+      { id: 'garden1', kind: 'garden', polygon: gardenPolygon, name: 'Back garden' },
+    ]);
+    expect(created.changed).toContain('garden1');
+
+    const updated = applyDesignOpsToProject(created.project, 'f1', [
+      { op: 'update_surface', id: 'garden1', kind: 'lawn', name: null, color: '#7fb069' },
+    ]);
+    expect(updated.project.floors[0].surfaces![0]).toMatchObject({ kind: 'lawn', color: '#7fb069' });
+    expect(updated.project.floors[0].surfaces![0].name).toBeUndefined();
+
+    const removed = applyDesignOpsToProject(updated.project, 'f1', [
+      { op: 'remove_entity', entity: 'surface', id: 'garden1' },
+    ]);
+    expect(removed.project.floors[0].surfaces).toEqual([]);
+    expect(removed.changed).toContain('garden1');
+  });
+
+  it('validates kind (listing valid kinds), polygon and color at parse time', () => {
+    const badKind = parseDesignOperations([{ op: 'create_surface', id: 's1', kind: 'pool', polygon: gardenPolygon }]);
+    expect(badKind.operations).toBeNull();
+    expect(badKind.errors.join(' ')).toMatch(/kind must be one of road, driveway, path, parking, garden, lawn, patio, courtyard/);
+
+    const short = parseDesignOperations([{ op: 'create_surface', id: 's1', kind: 'road', polygon: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }]);
+    expect(short.operations).toBeNull();
+    expect(short.errors.join(' ')).toMatch(/polygon must be an array of at least 3 points/);
+
+    const flat = parseDesignOperations([{ op: 'create_surface', id: 's1', kind: 'road', polygon: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }] }]);
+    expect(flat.operations).toBeNull();
+    expect(flat.errors.join(' ')).toMatch(/polygon must enclose an area greater than zero/);
+
+    const longColor = parseDesignOperations([{ op: 'create_surface', id: 's1', kind: 'road', polygon: gardenPolygon, color: 'x'.repeat(33) }]);
+    expect(longColor.operations).toBeNull();
+    expect(longColor.errors.join(' ')).toMatch(/color must be.*at most 32/);
+  });
+
+  it('throws for a duplicate surface id and for updating/removing a missing surface', () => {
+    const created = applyDesignOpsToProject(emptyProject(), 'f1', [
+      { op: 'create_surface', id: 's1', kind: 'path', polygon: gardenPolygon },
+    ]).project;
+    expect(() => applyDesignOpsToProject(created, 'f1', [
+      { op: 'create_surface', id: 's1', kind: 'path', polygon: gardenPolygon },
+    ])).toThrow(/id "s1" is already used/);
+    expect(() => applyDesignOpsToProject(created, 'f1', [
+      { op: 'update_surface', id: 'ghost', kind: 'lawn' },
+    ])).toThrow(/surface id "ghost" not found/);
+    expect(() => applyDesignOpsToProject(created, 'f1', [
+      { op: 'remove_entity', entity: 'surface', id: 'ghost' },
+    ])).toThrow(/surface id "ghost" not found/);
+  });
+
+  it('rejects an unknown surface kind when ops bypass parse', () => {
+    expect(() => applyDesignOpsToProject(emptyProject(), 'f1', [
+      { op: 'create_surface', id: 's1', kind: 'pool', polygon: gardenPolygon },
+    ] as DesignOp[])).toThrow(/unknown surface kind "pool" \(valid: road, driveway/);
+  });
+});
+
+describe('label_room', () => {
+  it('labels a room by anchor, applied after the walls in the same batch', () => {
+    const ops = mustParse([
+      ...rectangleOps(),
+      { op: 'label_room', name: '  Living Room  ', anchor: { x: 200, y: 150 } },
+    ]);
+    const { project, changed, rooms } = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0].name).toBe('Living Room');
+    expect(project.floors[0].rooms[0].name).toBe('Living Room');
+    expect(changed).toContain(rooms[0].id);
+  });
+
+  it('labels a room by roomId from an earlier batch', () => {
+    const first = applyDesignOpsToProject(emptyProject(), 'f1', mustParse(rectangleOps()));
+    const roomId = first.rooms[0].id;
+    const second = applyDesignOpsToProject(first.project, 'f1', [
+      { op: 'label_room', name: 'Kitchen', roomId },
+    ]);
+    expect(second.project.floors[0].rooms[0].name).toBe('Kitchen');
+    expect(second.changed).toContain(roomId);
+    expect(second.warnings).toEqual([]);
+  });
+
+  it('warns and skips instead of failing when no room contains the anchor', () => {
+    const ops = mustParse([
+      ...rectangleOps(),
+      { op: 'label_room', name: 'Nowhere', anchor: { x: 9999, y: 9999 } },
+    ]);
+    const result = applyDesignOpsToProject(emptyProject(), 'f1', ops);
+    expect(result.warnings!.join(' ')).toMatch(/label_room: no enclosed room at anchor/);
+    expect(result.project.floors[0].rooms).toHaveLength(1);
+    expect(result.project.floors[0].rooms[0].name).not.toBe('Nowhere');
+
+    const validated = validateDesignOps(emptyProject(), 'f1', ops);
+    expect(validated.errors).toEqual([]);
+    expect(validated.warnings.join(' ')).toMatch(/no enclosed room at anchor/);
+  });
+
+  it('warns and skips for an unknown roomId', () => {
+    const result = applyDesignOpsToProject(emptyProject(), 'f1', [
+      ...rectangleOps(),
+      { op: 'label_room', name: 'Ghost', roomId: 'no-such-room' },
+    ]);
+    expect(result.warnings!.join(' ')).toMatch(/label_room: room id "no-such-room" not found/);
+  });
+
+  it('requires exactly one of roomId/anchor and a 1..40 character trimmed name', () => {
+    const both = parseDesignOperations([{ op: 'label_room', name: 'X', roomId: 'r1', anchor: { x: 0, y: 0 } }]);
+    expect(both.operations).toBeNull();
+    expect(both.errors.join(' ')).toMatch(/exactly one of roomId or anchor.*both/);
+    const neither = parseDesignOperations([{ op: 'label_room', name: 'X' }]);
+    expect(neither.operations).toBeNull();
+    expect(neither.errors.join(' ')).toMatch(/exactly one of roomId or anchor.*neither/);
+    const blank = parseDesignOperations([{ op: 'label_room', name: '   ', anchor: { x: 0, y: 0 } }]);
+    expect(blank.operations).toBeNull();
+    expect(blank.errors.join(' ')).toMatch(/name must be 1\.\.40 characters/);
+    const long = parseDesignOperations([{ op: 'label_room', name: 'x'.repeat(41), anchor: { x: 0, y: 0 } }]);
+    expect(long.operations).toBeNull();
+    expect(long.errors.join(' ')).toMatch(/name must be 1\.\.40 characters/);
+  });
 });

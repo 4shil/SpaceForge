@@ -14,7 +14,7 @@ export type AgentOp =
   | { op: 'updateFloor'; floorId: string; set: Record<string, unknown> };
 
 export const ELEMENT_COLLECTIONS = ['walls', 'doors', 'windows', 'furniture', 'stairs', 'columns', 'rooms', 'guides',
-  'measurements', 'annotations', 'textAnnotations', 'entourage'] as const;
+  'measurements', 'annotations', 'textAnnotations', 'entourage', 'surfaces'] as const;
 export type ElementCollection = typeof ELEMENT_COLLECTIONS[number];
 /** Floor fields an agent may change; geometry lives in the element lists. */
 const FLOOR_FIELDS = new Set(['name', 'level', 'elevation', 'slabThickness']);

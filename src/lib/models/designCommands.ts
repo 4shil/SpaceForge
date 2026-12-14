@@ -1,8 +1,9 @@
-import type { Door, Point, Project, Wall, Window } from '$lib/models/types';
+import type { Door, Point, Project, Surface, SurfaceKind, Wall, Window } from '$lib/models/types';
+import { SURFACE_KINDS } from '$lib/models/types';
 import type { ProjectContext } from '$lib/utils/projectContext';
 import { getCatalogItem } from '$lib/utils/furnitureCatalog';
 import { readProject } from '$lib/utils/projectValidation';
-import { resolveRooms } from '$lib/utils/roomDetection';
+import { resolveRooms, resolveRoomGeometry } from '$lib/utils/roomDetection';
 
 /**
  * Native-editor design operations (centimetres, plan coordinates x right / y down).
@@ -18,7 +19,10 @@ export type DesignOp =
   | { op: 'add_window'; id?: string; wallId: string; offsetCm?: number; position?: number; widthCm?: number; heightCm?: number; sillHeightCm?: number; type?: string }
   | { op: 'place_furniture'; id?: string; catalogId: string; x: number; y: number; rotationDeg?: number; scale?: number; widthCm?: number; depthCm?: number }
   | { op: 'move_furniture'; id: string; x?: number; y?: number; rotationDeg?: number; scale?: number }
-  | { op: 'remove_entity'; entity: 'wall' | 'door' | 'window' | 'furniture'; id: string };
+  | { op: 'create_surface'; id: string; kind: SurfaceKind | string; polygon: Point[]; name?: string; color?: string }
+  | { op: 'update_surface'; id: string; polygon?: Point[]; kind?: SurfaceKind | string; name?: string | null; color?: string | null }
+  | { op: 'label_room'; name: string; roomId?: string; anchor?: { x: number; y: number } }
+  | { op: 'remove_entity'; entity: 'wall' | 'door' | 'window' | 'furniture' | 'surface'; id: string };
 
 export class DesignOpError extends Error {}
 
@@ -116,6 +120,62 @@ function numberField(obj: Rec, key: string, where: string, errors: string[], opt
 
 const coordOpts = (key: string) => ({ min: -MAX_COORD, max: MAX_COORD, rangeMessage: `${key} must be within [-${MAX_COORD}, ${MAX_COORD}]` });
 
+const normalizeRotation = (deg: number): number => ((deg % 360) + 360) % 360;
+
+function polygonSignedArea(points: Point[]): number {
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum / 2;
+}
+
+function parsePolygon(value: unknown, field: string, where: string, errors: string[], required: boolean): Point[] | undefined {
+  if (value === undefined) {
+    if (required) errors.push(`${where}: ${field} is required`);
+    return;
+  }
+  if (!Array.isArray(value) || value.length < 3) {
+    errors.push(`${where}: ${field} must be an array of at least 3 points`);
+    return;
+  }
+  const before = errors.length;
+  const points: Point[] = [];
+  value.forEach((pt, i) => {
+    const parsed = parsePoint(pt, `${field}[${i}]`, where, errors);
+    if (parsed) points.push(parsed);
+  });
+  if (errors.length !== before) return;
+  if (Math.abs(polygonSignedArea(points)) <= 0) {
+    errors.push(`${where}: ${field} must enclose an area greater than zero`);
+    return;
+  }
+  return points;
+}
+
+function pointInPolygon(point: Point, polygon: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i], b = polygon[j];
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function surfaceKindField(obj: Rec, where: string, errors: string[], required: boolean): string | undefined {
+  const value = obj.kind;
+  if (value === undefined) {
+    if (required) errors.push(`${where}: kind is required`);
+    return;
+  }
+  if (typeof value !== 'string' || !(SURFACE_KINDS as string[]).includes(value)) {
+    errors.push(`${where}: kind must be one of ${SURFACE_KINDS.join(', ')}`);
+    return;
+  }
+  return value;
+}
+
 export function parseDesignOperations(input: unknown): { operations: DesignOp[] | null; errors: string[] } {
   const errors: string[] = [];
   if (!Array.isArray(input)) return { operations: null, errors: ['input must be an array of operations'] };
@@ -124,6 +184,7 @@ export function parseDesignOperations(input: unknown): { operations: DesignOp[] 
 
   const operations: DesignOp[] = [];
   const createWallIds = new Map<string, number>();
+  const createSurfaceIds = new Map<string, number>();
 
   input.forEach((raw, i) => {
     const where = `operation ${i + 1}`;
@@ -143,7 +204,7 @@ export function parseDesignOperations(input: unknown): { operations: DesignOp[] 
         const start = pointField(raw, 'start', where, errors, true);
         const end = pointField(raw, 'end', where, errors, true);
         const thicknessCm = numberField(raw, 'thicknessCm', where, errors, { min: 5, max: 60, rangeMessage: 'thicknessCm must be between 5 and 60' });
-        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'heightCm must be greater than 0' });
+        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 50, max: 600, rangeMessage: 'heightCm must be between 50 and 600' });
         if (errors.length === before && id && start && end) {
           operations.push({ op: 'create_wall', id, start, end, ...(thicknessCm !== undefined ? { thicknessCm } : {}), ...(heightCm !== undefined ? { heightCm } : {}) });
         }
@@ -154,7 +215,7 @@ export function parseDesignOperations(input: unknown): { operations: DesignOp[] 
         const start = pointField(raw, 'start', where, errors, false);
         const end = pointField(raw, 'end', where, errors, false);
         const thicknessCm = numberField(raw, 'thicknessCm', where, errors, { min: 5, max: 60, rangeMessage: 'thicknessCm must be between 5 and 60' });
-        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'heightCm must be greater than 0' });
+        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 50, max: 600, rangeMessage: 'heightCm must be between 50 and 600' });
         if (errors.length === before && id) {
           operations.push({
             op: 'update_wall', id,
@@ -182,8 +243,8 @@ export function parseDesignOperations(input: unknown): { operations: DesignOp[] 
         const offsetCm = numberField(raw, 'offsetCm', where, errors, { min: 0, rangeMessage: 'offsetCm must be >= 0' });
         const position = numberField(raw, 'position', where, errors, { min: 0, max: 1, rangeMessage: 'position must be between 0 and 1' });
         const widthCm = numberField(raw, 'widthCm', where, errors, { min: 30, max: 600, rangeMessage: 'widthCm must be between 30 and 600' });
-        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'heightCm must be greater than 0' });
-        const sillHeightCm = numberField(raw, 'sillHeightCm', where, errors, { min: 0, rangeMessage: 'sillHeightCm must be >= 0' });
+        const heightCm = numberField(raw, 'heightCm', where, errors, { min: 30, max: 400, rangeMessage: 'heightCm must be between 30 and 400' });
+        const sillHeightCm = numberField(raw, 'sillHeightCm', where, errors, { min: 0, max: 300, rangeMessage: 'sillHeightCm must be between 0 and 300' });
         const type = stringField(raw, 'type', where, errors);
         if (errors.length === before && wallId) {
           operations.push({ op: 'add_window', wallId, ...(id ? { id } : {}), ...(offsetCm !== undefined ? { offsetCm } : {}), ...(position !== undefined ? { position } : {}), ...(widthCm !== undefined ? { widthCm } : {}), ...(heightCm !== undefined ? { heightCm } : {}), ...(sillHeightCm !== undefined ? { sillHeightCm } : {}), ...(type ? { type } : {}) });
@@ -195,10 +256,11 @@ export function parseDesignOperations(input: unknown): { operations: DesignOp[] 
         const catalogId = stringField(raw, 'catalogId', where, errors, { required: true });
         const x = numberField(raw, 'x', where, errors, { required: true, ...coordOpts('x') });
         const y = numberField(raw, 'y', where, errors, { required: true, ...coordOpts('y') });
-        const rotationDeg = numberField(raw, 'rotationDeg', where, errors);
-        const scale = numberField(raw, 'scale', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'scale must be greater than 0' });
-        const widthCm = numberField(raw, 'widthCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'widthCm must be greater than 0' });
-        const depthCm = numberField(raw, 'depthCm', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'depthCm must be greater than 0' });
+        const rotationDegRaw = numberField(raw, 'rotationDeg', where, errors);
+        const rotationDeg = rotationDegRaw !== undefined ? normalizeRotation(rotationDegRaw) : undefined;
+        const scale = numberField(raw, 'scale', where, errors, { min: 0.1, max: 10, rangeMessage: 'scale must be between 0.1 and 10' });
+        const widthCm = numberField(raw, 'widthCm', where, errors, { min: 10, max: 10000, rangeMessage: 'widthCm must be between 10 and 10000' });
+        const depthCm = numberField(raw, 'depthCm', where, errors, { min: 10, max: 10000, rangeMessage: 'depthCm must be between 10 and 10000' });
         if (errors.length === before && catalogId && x !== undefined && y !== undefined) {
           operations.push({ op: 'place_furniture', catalogId, x, y, ...(id ? { id } : {}), ...(rotationDeg !== undefined ? { rotationDeg } : {}), ...(scale !== undefined ? { scale } : {}), ...(widthCm !== undefined ? { widthCm } : {}), ...(depthCm !== undefined ? { depthCm } : {}) });
         }
@@ -208,21 +270,76 @@ export function parseDesignOperations(input: unknown): { operations: DesignOp[] 
         const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
         const x = numberField(raw, 'x', where, errors, coordOpts('x'));
         const y = numberField(raw, 'y', where, errors, coordOpts('y'));
-        const rotationDeg = numberField(raw, 'rotationDeg', where, errors);
-        const scale = numberField(raw, 'scale', where, errors, { min: 0, exclusiveMin: true, rangeMessage: 'scale must be greater than 0' });
+        const rotationDegRaw = numberField(raw, 'rotationDeg', where, errors);
+        const rotationDeg = rotationDegRaw !== undefined ? normalizeRotation(rotationDegRaw) : undefined;
+        const scale = numberField(raw, 'scale', where, errors, { min: 0.1, max: 10, rangeMessage: 'scale must be between 0.1 and 10' });
         if (errors.length === before && id) {
           operations.push({ op: 'move_furniture', id, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), ...(rotationDeg !== undefined ? { rotationDeg } : {}), ...(scale !== undefined ? { scale } : {}) });
         }
         break;
       }
+      case 'create_surface': {
+        const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
+        if (id !== undefined) {
+          const first = createSurfaceIds.get(id);
+          if (first !== undefined) errors.push(`${where}: duplicate create_surface id "${id}" (first used in operation ${first + 1})`);
+          else createSurfaceIds.set(id, i);
+        }
+        const kind = surfaceKindField(raw, where, errors, true);
+        const polygon = parsePolygon(raw.polygon, 'polygon', where, errors, true);
+        const name = stringField(raw, 'name', where, errors, { max: 80 });
+        const color = stringField(raw, 'color', where, errors, { max: 32 });
+        if (errors.length === before && id && kind && polygon) {
+          operations.push({ op: 'create_surface', id, kind, polygon, ...(name !== undefined ? { name } : {}), ...(color !== undefined ? { color } : {}) });
+        }
+        break;
+      }
+      case 'update_surface': {
+        const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
+        const kind = surfaceKindField(raw, where, errors, false);
+        const polygon = parsePolygon(raw.polygon, 'polygon', where, errors, false);
+        let name: string | null | undefined;
+        if (raw.name === null) name = null;
+        else name = stringField(raw, 'name', where, errors, { max: 80 });
+        let color: string | null | undefined;
+        if (raw.color === null) color = null;
+        else color = stringField(raw, 'color', where, errors, { max: 32 });
+        if (errors.length === before && id) {
+          operations.push({
+            op: 'update_surface', id,
+            ...(polygon ? { polygon } : {}), ...(kind ? { kind } : {}),
+            ...(name !== undefined ? { name } : {}), ...(color !== undefined ? { color } : {}),
+          });
+        }
+        break;
+      }
+      case 'label_room': {
+        let name: string | undefined;
+        const rawName = raw.name;
+        if (typeof rawName !== 'string' || !rawName.trim() || rawName.trim().length > 40) {
+          errors.push(`${where}: name must be 1..40 characters after trimming`);
+        } else {
+          name = rawName.trim();
+        }
+        const hasRoomId = raw.roomId !== undefined && raw.roomId !== null;
+        const hasAnchor = raw.anchor !== undefined && raw.anchor !== null;
+        if (hasRoomId && hasAnchor) errors.push(`${where}: exactly one of roomId or anchor is required (got both)`);
+        else if (!hasRoomId && !hasAnchor) errors.push(`${where}: exactly one of roomId or anchor is required (got neither)`);
+        const roomId = hasRoomId ? stringField(raw, 'roomId', where, errors, { max: 80 }) : undefined;
+        const anchor = hasAnchor ? parsePoint(raw.anchor, 'anchor', where, errors) : undefined;
+        if (errors.length === before && name) {
+          operations.push({ op: 'label_room', name, ...(roomId !== undefined ? { roomId } : {}), ...(anchor ? { anchor } : {}) });
+        }
+        break;
+      }
       case 'remove_entity': {
         const entity = raw.entity;
-        if (entity !== 'wall' && entity !== 'door' && entity !== 'window' && entity !== 'furniture') {
-          errors.push(`${where}: entity must be one of wall, door, window, furniture`);
+        if (entity !== 'wall' && entity !== 'door' && entity !== 'window' && entity !== 'furniture' && entity !== 'surface') {
+          errors.push(`${where}: entity must be one of wall, door, window, furniture, surface`);
         }
         const id = stringField(raw, 'id', where, errors, { required: true, max: 80 });
         if (errors.length === before && id && typeof entity === 'string') {
-          operations.push({ op: 'remove_entity', entity: entity as 'wall' | 'door' | 'window' | 'furniture', id });
+          operations.push({ op: 'remove_entity', entity: entity as 'wall' | 'door' | 'window' | 'furniture' | 'surface', id });
         }
         break;
       }
@@ -265,7 +382,7 @@ export function applyDesignOpsToProject(
   project: Project,
   floorId: string,
   ops: DesignOp[],
-): { project: Project; changed: string[]; rooms: Array<{ id: string; name: string; areaM2: number }> } {
+): { project: Project; changed: string[]; rooms: Array<{ id: string; name: string; areaM2: number }>; warnings?: string[] } {
   if (!Array.isArray(ops)) throw new DesignOpError('operations must be an array');
   // Same JSON-clone + readProject route applyAgentOps uses; Dates are revived by readProject.
   const clone = JSON.parse(JSON.stringify(project)) as Project;
@@ -275,6 +392,8 @@ export function applyDesignOpsToProject(
   const previousRooms = [...floor.rooms];
   const usedIds = collectElementIds(clone);
   const changed: string[] = [];
+  const warnings: string[] = [];
+  const deferredLabels: Array<{ op: Extract<DesignOp, { op: 'label_room' }>; index: number }> = [];
 
   const fail = (index: number, op: DesignOp, message: string): never => {
     throw new DesignOpError(`operation ${index + 1} (${op.op}): ${message}`);
@@ -366,7 +485,7 @@ export function applyDesignOpsToProject(
         const s = op.scale ?? 1;
         floor.furniture.push({
           id, catalogId: op.catalogId, position: { x: op.x, y: op.y },
-          rotation: op.rotationDeg ?? 0, scale: { x: s, y: s, z: s },
+          rotation: op.rotationDeg !== undefined ? normalizeRotation(op.rotationDeg) : 0, scale: { x: s, y: s, z: s },
           ...(op.widthCm !== undefined ? { width: op.widthCm } : {}),
           ...(op.depthCm !== undefined ? { depth: op.depthCm } : {}),
         });
@@ -378,14 +497,46 @@ export function applyDesignOpsToProject(
         if (!item) fail(i, op, `furniture id "${op.id}" not found`);
         const f = item as NonNullable<typeof item>;
         if (op.x !== undefined || op.y !== undefined) f.position = { x: op.x ?? f.position.x, y: op.y ?? f.position.y };
-        if (op.rotationDeg !== undefined) f.rotation = op.rotationDeg;
+        if (op.rotationDeg !== undefined) f.rotation = normalizeRotation(op.rotationDeg);
         if (op.scale !== undefined) f.scale = { x: op.scale, y: op.scale, z: op.scale };
         changed.push(op.id);
         break;
       }
+      case 'create_surface': {
+        if (!(SURFACE_KINDS as string[]).includes(op.kind)) fail(i, op, `unknown surface kind "${op.kind}" (valid: ${SURFACE_KINDS.join(', ')})`);
+        if (op.color !== undefined && op.color.length > 32) fail(i, op, 'color must be at most 32 characters');
+        const id = newId(i, op, op.id);
+        floor.surfaces ??= [];
+        const surface: Surface = {
+          id, kind: op.kind as SurfaceKind, polygon: op.polygon.map(p => ({ x: p.x, y: p.y })),
+          ...(op.name !== undefined ? { name: op.name } : {}),
+          ...(op.color !== undefined ? { color: op.color } : {}),
+        };
+        floor.surfaces.push(surface);
+        usedIds.add(id); changed.push(id);
+        break;
+      }
+      case 'update_surface': {
+        const surface = (floor.surfaces ?? []).find(s => s.id === op.id);
+        if (!surface) fail(i, op, `surface id "${op.id}" not found`);
+        const s = surface as Surface;
+        if (op.kind !== undefined && !(SURFACE_KINDS as string[]).includes(op.kind)) fail(i, op, `unknown surface kind "${op.kind}" (valid: ${SURFACE_KINDS.join(', ')})`);
+        if (op.color !== undefined && op.color !== null && op.color.length > 32) fail(i, op, 'color must be at most 32 characters');
+        if (op.polygon) s.polygon = op.polygon.map(p => ({ x: p.x, y: p.y }));
+        if (op.kind !== undefined) s.kind = op.kind as SurfaceKind;
+        if (op.name !== undefined) { if (op.name === null) delete s.name; else s.name = op.name; }
+        if (op.color !== undefined) { if (op.color === null) delete s.color; else s.color = op.color; }
+        changed.push(op.id);
+        break;
+      }
+      case 'label_room': {
+        // Deferred until after all other ops + resolveRooms refresh, below.
+        deferredLabels.push({ op, index: i });
+        break;
+      }
       case 'remove_entity': {
-        const collection = op.entity === 'wall' ? 'walls' : op.entity === 'door' ? 'doors' : op.entity === 'window' ? 'windows' : 'furniture';
-        const list = (floor as unknown as Record<string, unknown[]>)[collection] as Array<{ id: string }>;
+        const collection = op.entity === 'wall' ? 'walls' : op.entity === 'door' ? 'doors' : op.entity === 'window' ? 'windows' : op.entity === 'surface' ? 'surfaces' : 'furniture';
+        const list = ((floor as unknown as Record<string, unknown[]>)[collection] ?? []) as Array<{ id: string }>;
         const idx = list.findIndex(item => item.id === op.id);
         if (idx < 0) fail(i, op, `${op.entity} id "${op.id}" not found`);
         list.splice(idx, 1);
@@ -409,6 +560,32 @@ export function applyDesignOpsToProject(
   });
 
   floor.rooms = resolveRooms(floor, previousRooms);
+
+  // label_room runs last, against the refreshed room faces. A miss is a
+  // warning, not a failure: the label is skipped and the batch still applies.
+  if (deferredLabels.length) {
+    const faces = resolveRoomGeometry(floor, floor.rooms);
+    for (const { op, index } of deferredLabels) {
+      const where = `operation ${index + 1} (label_room)`;
+      const face = op.roomId !== undefined
+        ? faces.find(f => f.room.id === op.roomId)
+        : faces.find(f => op.anchor && pointInPolygon(op.anchor, f.polygon));
+      if (!face) {
+        warnings.push(op.roomId !== undefined
+          ? `${where}: label_room: room id "${op.roomId}" not found — label "${op.name}" skipped`
+          : `${where}: label_room: no enclosed room at anchor (${op.anchor?.x}, ${op.anchor?.y}) — label "${op.name}" skipped`);
+        continue;
+      }
+      const room = floor.rooms.find(r => r.id === face.room.id);
+      if (!room) {
+        warnings.push(`${where}: label_room: room id "${face.room.id}" not found — label "${op.name}" skipped`);
+        continue;
+      }
+      room.name = op.name;
+      changed.push(room.id);
+    }
+  }
+
   clone.updatedAt = new Date();
   let validated: Project;
   try {
@@ -421,14 +598,15 @@ export function applyDesignOpsToProject(
     project: validated,
     changed,
     rooms: (resultFloor?.rooms ?? []).map(r => ({ id: r.id, name: r.name, areaM2: r.area })),
+    warnings,
   };
 }
 
 export function validateDesignOps(project: Project, floorId: string, ops: DesignOp[]): { errors: string[]; warnings: string[] } {
   try {
-    const { project: result } = applyDesignOpsToProject(project, floorId, ops);
+    const { project: result, warnings: applyWarnings } = applyDesignOpsToProject(project, floorId, ops);
     const floor = result.floors.find(f => f.id === floorId);
-    const warnings: string[] = [];
+    const warnings: string[] = [...(applyWarnings ?? [])];
     if (floor && floor.walls.length > 0 && floor.rooms.length === 0) {
       warnings.push('no enclosed room detected');
     } else if (floor && floor.rooms.length > 0 && floor.doors.length === 0) {
@@ -458,8 +636,13 @@ export function syntheticProjectFromContext(ctx: ProjectContext): Project {
       level: 0,
       walls: ctx.walls.map(w => ({
         id: w.id, start: { x: w.start.x, y: w.start.y }, end: { x: w.end.x, y: w.end.y },
-        thickness: w.thicknessCm, height: w.heightCm, startHeight: w.heightCm, endHeight: w.heightCm, color: '#444444',
+        thickness: w.thicknessCm, height: w.heightCm, startHeight: w.startHeightCm ?? w.heightCm, endHeight: w.endHeightCm ?? w.heightCm, color: '#444444',
         ...(w.curvePoint ? { curvePoint: { x: w.curvePoint.x, y: w.curvePoint.y } } : {}),
+      })),
+      surfaces: (ctx.surfaces ?? []).map(s => ({
+        id: s.id, kind: s.kind, polygon: s.polygon.map(p => ({ x: p.x, y: p.y })),
+        ...(s.name !== undefined ? { name: s.name } : {}),
+        ...(s.color !== undefined ? { color: s.color } : {}),
       })),
       rooms: [],
       doors: ctx.doors.map(d => ({

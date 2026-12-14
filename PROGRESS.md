@@ -321,3 +321,23 @@ Phase 3 merged in [PR #8](https://github.com/4shil/SpaceForge/pull/8), merge com
   pre-existing PR#12 flow drift (Connect-API step, Prompt Only mode, panel auto-open race).
   Independent QA verdict was BLOCK on the two-batch workflow; resolved by enforcing
   single-batch end-to-end. Remaining QA minors documented in PR description.
+
+### Stabilization round (feat/internal-mcp-designer, local until push)
+
+- [x] Room labelling (`label_room` by roomId/anchor, applied after derivation; warnings on miss),
+  native `surfaces` exterior polygons (types/validation/2D+3D/SVG rendering, bridge collection),
+  rotation/scale/height bounds, context-fidelity passthrough (curvePoint, heights, scale unscaling).
+- [x] Reliability: per-iteration latest-snapshot token accounting with reasoningTokens separated,
+  progress-stage SSE events in the assistant UI, structured scene trimming, visual-review
+  attachment caps/append semantics, truncated-JSON correction message, mocked-provider
+  chat-route tests (4). Tool schemas slimmed ~22%; capabilities summary 681 chars.
+- [x] Offline: check 0 errors; full suite 2,281 tests pass; production build passes; browser
+  assistant + generation specs pass. `assistant-shares` flake = Vitest 5s default timeout under
+  parallel load (passes isolated/full re-runs; no shared state found).
+- [ ] Live tests (fresh 7-call budget, local SubQ proxy, all via app chat API): T1 kitchen
+  5x4m APPLIED+VERIFIED (19 ops, labelled Kitchen 20 m2, reachable). T2 L-shaped house x3
+  attempts and T3 villa, T4 Kerala each hit the 600s deadline inside provider reasoning;
+  T5 unseen in-law-suite prompt consumed all 65,536 output tokens as reasoning (65,516)
+  before any tool call. Budget exhausted 7/7; no designs captured for T2-T5. Whole-house
+  prompts on this endpoint currently exceed reasonable latency in hidden reasoning
+  (reasoning_effort is ignored by the proxy for savant-latest); smaller/scoped designs work.

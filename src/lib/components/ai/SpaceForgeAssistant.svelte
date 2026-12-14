@@ -3,7 +3,7 @@
   import { currentProject, activeFloor, updateArchitecturalRequirements, updateDesignRequirements, afterUndoGroup, applyExternalProject } from '$lib/stores/project';
   import { createProjectContext } from '$lib/utils/projectContext';
   import { validateArchitecturalRequirements, type ArchitecturalRequirements } from '$lib/models/architecturalRequirements';
-  import { applyDesignOpsToProject, type DesignOp } from '$lib/models/designCommands';
+  import { applyDesignOpsToProject, parseDesignOperations } from '$lib/models/designCommands';
   import { captureFloorPng } from '$lib/utils/sceneScreenshot';
   import { t } from '$lib/i18n';
 
@@ -17,7 +17,7 @@
   let sending = $state(false);
   let error = $state('');
   let status = $state('');
-  let usage = $state<{ inputTokens: number; outputTokens: number; totalTokens: number; source: string } | null>(null);
+  let usage = $state<{ inputTokens: number; outputTokens: number; reasoningTokens?: number; totalTokens: number; source: string } | null>(null);
   let controller: AbortController | null = null;
   let nextId = 1;
   let activeRevision: string | null = null;
@@ -105,7 +105,12 @@
           const event = block.match(/^event: ([^\r\n]+)/m)?.[1], dataText = block.match(/^data: (.+)$/m)?.[1];
           if (!event || !dataText) continue;
           const data = JSON.parse(dataText);
-          if (event === 'message.delta') assistantMessage.text += data.text;
+          if (event === 'message.progress') {
+            const stageKeys = { preparing: 'sf.stagePreparing', designing: 'sf.stageDesigning', validating: 'sf.stageValidating', applying: 'sf.stageApplying', completed: 'sf.stageCompleted' } as const;
+            const stageKey = stageKeys[data.stage as keyof typeof stageKeys];
+            if (stageKey && sending) status = $t(stageKey);
+          }
+          else if (event === 'message.delta') assistantMessage.text += data.text;
           else if (event === 'tool.started') assistantMessage.tools.push({ name: data.label, state: 'running' });
           else if (event === 'tool.completed') { const tool = [...assistantMessage.tools].reverse().find(item => item.name === data.name.replaceAll('_', ' ') && item.state === 'running'); if (tool) tool.state = 'complete'; }
           else if (event === 'tool.failed') { const tool = [...assistantMessage.tools].reverse().find(item => item.name === data.name.replaceAll('_', ' ') && item.state === 'running'); if (tool) { tool.state = 'failed'; tool.error = data.error; } }
@@ -118,21 +123,27 @@
             if (!current || current.project.id !== data.projectId || current.project.revision !== data.baseRevision) {
               status = $t('sf.designStaleRevision');
             } else {
-              try {
-                const floorId = current.project.activeFloorId;
-                let stale = false;
-                await afterUndoGroup(() => {
-                  const liveProject = $currentProject;
-                  const fresh = createProjectContext(liveProject, $activeFloor);
-                  if (!liveProject || !fresh || fresh.project.id !== data.projectId || fresh.project.revision !== data.baseRevision) { stale = true; return false; }
-                  const result = applyDesignOpsToProject($state.snapshot(liveProject), floorId, data.operations as DesignOp[]);
-                  designApplied = true;
-                  activeRevision = null;
-                  return applyExternalProject(result.project, 'AI design');
-                });
-                status = stale ? $t('sf.designStaleRevision') : $t('sf.designApplied');
-              } catch (cause) {
-                error = cause instanceof Error ? cause.message : 'AI design could not be applied.';
+              const parsed = parseDesignOperations(data.operations);
+              const operations = parsed.operations;
+              if (parsed.errors.length || !operations) {
+                error = parsed.errors.join('; ') || 'AI design could not be applied.';
+              } else {
+                try {
+                  const floorId = current.project.activeFloorId;
+                  let stale = false;
+                  await afterUndoGroup(() => {
+                    const liveProject = $currentProject;
+                    const fresh = createProjectContext(liveProject, $activeFloor);
+                    if (!liveProject || !fresh || fresh.project.id !== data.projectId || fresh.project.revision !== data.baseRevision) { stale = true; return false; }
+                    const result = applyDesignOpsToProject($state.snapshot(liveProject), floorId, operations);
+                    designApplied = true;
+                    activeRevision = null;
+                    return applyExternalProject(result.project, 'AI design');
+                  });
+                  status = stale ? $t('sf.designStaleRevision') : $t('sf.designApplied');
+                } catch (cause) {
+                  error = cause instanceof Error ? cause.message : 'AI design could not be applied.';
+                }
               }
             }
           } else if (event === 'design.failed') {
@@ -152,13 +163,23 @@
   async function reviewVisually() {
     const floor = $activeFloor;
     if (!floor || sending || capturingReview || !configured) return;
+    if (images.length >= 2) { error = $t('sf.reviewTooLarge'); return; }
     capturingReview = true;
     error = '';
     try {
       const dataUrl = await captureFloorPng($state.snapshot(floor));
-      images = [{ name: 'rendered-plan.png', dataUrl }];
+      const attachedChars = images.reduce((total, image) => total + image.dataUrl.length, 0);
+      if (dataUrl.length > 1_800_000 || attachedChars + dataUrl.length > 3_500_000) { error = $t('sf.reviewTooLarge'); return; }
+      images = [...images, { name: 'rendered-plan.png', dataUrl }];
       const instruction = 'Review this rendered plan and correct problems with apply_design operations.';
-      prompt = prompt.trim() ? `${prompt.trim()}\n${instruction}` : instruction;
+      const userPrefix = prompt.trim();
+      const combined = userPrefix ? `${userPrefix}\n${instruction}` : instruction;
+      if (combined.length <= 3800) prompt = combined;
+      else {
+        const suffix = `\n${instruction}`;
+        const budget = Math.max(0, 3800 - suffix.length - 1);
+        prompt = `${userPrefix.slice(0, budget)}…${suffix}`;
+      }
       capturingReview = false;
       await send();
     } catch (cause) {

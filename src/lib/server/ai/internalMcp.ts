@@ -34,14 +34,13 @@ export interface DesignerMcpContext {
 }
 
 export const CAPABILITIES_SUMMARY =
-  'SpaceForge designer MCP. Units cm; plan coords x-right, y-down, origin free (reuse get_scene coords). ' +
-  'Walls are straight/diagonal segments {id,start:{x,y},end:{x,y},thicknessCm? default 15,heightCm? default 280} via create_wall/update_wall. ' +
-  'Doors/windows attach to a wallId via offsetCm from wall start OR position 0..1, plus widthCm/type. ' +
-  'Furniture via place_furniture {catalogId,x,y,rotationDeg?,scale?,widthCm?,depthCm?}, then move_furniture/remove_entity. ' +
-  'Rooms are DERIVED from enclosed wall loops - never create rooms; read derived rooms from get_scene/validate_design. ' +
-  'Roads/paths/lawn/parking are furniture-catalog items (driveway,path_straight,path_wide,lawn_rect,patio_stone,car_sedan,car_suv): place/rotate them like furniture. ' +
-  'Limits: max 300 operations per apply_design, all coordinates/sizes finite and positive where required. ' +
-  'One apply_design is one client batch = one undo step; an invalid batch applies nothing.';
+  'SpaceForge MCP. Units cm, x-right/y-down, origin free (reuse get_scene coords). ' +
+  'Walls are straight/diagonal {id,start:{x,y},end:{x,y},thicknessCm?=15,heightCm?=280}. ' +
+  'Doors/windows attach to wallId via offsetCm from wall start OR position 0..1, widthCm/type. ' +
+  'Furniture: place_furniture {catalogId,x,y,rotationDeg?,scale?,widthCm?,depthCm?}; move/remove after. ' +
+  'Rooms DERIVED from enclosed walls; label with label_room {name,roomId|anchor}. ' +
+  'Outdoor: native create_surface {kind:road|driveway|path|parking|garden|lawn|patio|courtyard,polygon} preferred; catalog symbols only for cars/trees. ' +
+  'Max 300 ops/batch; finite coords. One batch = one undo; invalid applies nothing.';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const SERVER_INFO = { name: 'spaceforge-internal', version: '1.0.0' };
@@ -57,6 +56,9 @@ const DESIGN_OP_NAMES: DesignOp['op'][] = [
   'place_furniture',
   'move_furniture',
   'remove_entity',
+  'label_room',
+  'create_surface',
+  'update_surface',
 ];
 
 const OUTDOOR_CATALOG_IDS = [
@@ -77,15 +79,17 @@ const OPERATIONS_SCHEMA = {
   minItems: 1,
   maxItems: MAX_OPERATIONS,
   description:
-    'Design operations (max 300, applied in order, all-or-nothing). Each item is an object with an "op" field: ' +
+    'Ops in order, all-or-nothing, max 300; each has "op": ' +
     'create_wall {id,start:{x,y},end:{x,y},thicknessCm?,heightCm?}; ' +
     'update_wall {id,start?,end?,thicknessCm?,heightCm?}; ' +
-    'add_door {wallId,offsetCm? (cm from wall start) or position? (0..1),widthCm?,type?,id?}; ' +
-    'add_window {wallId,offsetCm? or position?,widthCm?,heightCm?,sillHeightCm?,type?,id?}; ' +
+    'add_door {wallId,offsetCm?|position?0..1,widthCm?,type?,id?}; ' +
+    'add_window {wallId,offsetCm?|position?,widthCm?,heightCm?,sillHeightCm?,type?,id?}; ' +
     'place_furniture {catalogId,x,y,rotationDeg?,scale?,widthCm?,depthCm?,id?}; ' +
     'move_furniture {id,x?,y?,rotationDeg?,scale?}; ' +
-    "remove_entity {entity:'wall'|'door'|'window'|'furniture',id}. " +
-    'All coordinates are centimetres, x right, y down.',
+    "remove_entity {entity:'wall'|'door'|'window'|'furniture'|'surface',id}; " +
+    'label_room {name,roomId|anchor:{x,y} exactly one}; ' +
+    'create_surface {id,kind:road|driveway|path|parking|garden|lawn|patio|courtyard,polygon:[{x,y}...],name?,color?}; ' +
+    'update_surface {id,polygon?,kind?,name?,color?}. Coords cm, x-right/y-down.',
   items: { type: 'object', additionalProperties: true },
 };
 
@@ -93,17 +97,17 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'get_capabilities',
     description:
-      'Read the designer capabilities summary, supported operation names, furniture categories, outdoor catalog ids, material ids and limits. Call first when unsure how to express a design.',
+      'Capabilities, op names, categories, outdoor/material ids, limits. Call first if unsure.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
   {
     name: 'get_scene',
     description:
-      'Compact current scene on the active floor: project/floor/revision, derived rooms (area, centroid, bbox), walls, doors, windows, furniture and selection. Optionally focus one room by roomId.',
+      'Compact active-floor scene: revision, derived rooms, walls, doors, windows, furniture, selection. Optional roomId focuses one room.',
     inputSchema: {
       type: 'object',
-      properties: { roomId: { type: 'string', description: 'Optional stable room ID (from a previous get_scene result) to focus the scene on one room.' } },
+      properties: { roomId: { type: 'string', description: 'Stable room ID from get_scene to focus one room.' } },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
@@ -111,13 +115,13 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'get_assets',
     description:
-      'List placeable furniture-catalog assets with cm dimensions, optionally filtered by exact category and/or free-text query (matches id, name, category). With no category filter, also returns floor-material and wall-color ids/names. Limit is clamped to 60.',
+      'Placeable furniture assets (cm dims), filtered by exact category and/or query on id/name/category. Without category: also floor-material/wall-color ids. Limit clamped to 60.',
     inputSchema: {
       type: 'object',
       properties: {
-        category: { type: 'string', description: 'Exact furniture category, e.g. "Kitchen", "Bedroom", "Paths & Lawns". Case-insensitive.' },
-        query: { type: 'string', description: 'Case-insensitive substring matched against asset id, name and category.' },
-        limit: { type: 'integer', minimum: 1, maximum: MAX_ASSETS, description: 'Max assets to return (default 60, clamped to 60).' },
+        category: { type: 'string', description: 'Exact category (case-insensitive), e.g. "Kitchen".' },
+        query: { type: 'string', description: 'Substring on id/name/category (case-insensitive).' },
+        limit: { type: 'integer', minimum: 1, maximum: MAX_ASSETS, description: 'Max assets (default/max 60).' },
       },
       additionalProperties: false,
     },
@@ -126,12 +130,12 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'apply_design',
     description:
-      'Validate and submit a batch of design operations as ONE undo step. The batch is dry-run against a synthetic project first; if anything is invalid the whole batch is rejected and nothing is applied. On success the result carries the designBatch for the client to commit against baseRevision.',
+      'Submit design ops as ONE undo step (single batch): dry-run first; invalid batch rejects all, applies nothing. Success returns designBatch to commit against baseRevision.',
     inputSchema: {
       type: 'object',
       properties: {
-        intent: { type: 'string', description: 'Short human-readable intent for this batch (for logs/review; not applied geometry).' },
-        baseRevision: { type: 'string', description: 'Scene revision this batch is based on, from get_scene. Defaults to the current snapshot revision when omitted.' },
+        intent: { type: 'string', description: 'Batch intent (logs/review only).' },
+        baseRevision: { type: 'string', description: 'From get_scene; defaults to current revision.' },
         operations: OPERATIONS_SCHEMA,
       },
       required: ['operations'],
@@ -142,12 +146,12 @@ const TOOLS: McpToolDef[] = [
   {
     name: 'validate_design',
     description:
-      'Dry-run a batch of design operations without applying anything: parses the operations and applies them to a synthetic project, reporting validity, errors, warnings and the derived room summary.',
+      'Dry-run a batch without applying: validity, errors, warnings, derived rooms.',
     inputSchema: {
       type: 'object',
       properties: {
-        intent: { type: 'string', description: 'Short human-readable intent for this batch (ignored; accepted for symmetry with apply_design).' },
-        baseRevision: { type: 'string', description: 'Ignored by validate_design (only apply_design checks it against the current scene revision).' },
+        intent: { type: 'string', description: 'Intent label (ignored).' },
+        baseRevision: { type: 'string', description: 'Ignored (only apply_design checks it).' },
         operations: OPERATIONS_SCHEMA,
       },
       required: ['operations'],
@@ -336,6 +340,10 @@ function getScene(snapshot: ProjectContext, args: Record<string, unknown>): McpT
       })),
       entranceReachableRoomIds: snapshot.graph?.entranceReachableRoomIds ?? [],
       entranceRoomIds: snapshot.graph?.entranceRoomIds ?? [],
+      surfaces: (snapshot.surfaces ?? []).slice(0, 60).map((surface) => ({
+        id: surface.id, kind: surface.kind, polygon: surface.polygon,
+        ...(surface.name ? { name: surface.name } : {}),
+      })),
       selection: snapshot.selection,
       wallCount: walls.length,
       ...(truncated ? { truncated: true, truncatedWalls: walls.length - MAX_SCENE_WALLS } : {}),

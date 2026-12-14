@@ -8,7 +8,7 @@
  * y-down user space, so raw plan coordinates are used directly (no flip).
  * The SVG is sized to the content bounds plus a margin.
  */
-import type { Floor, Point, Room } from '$lib/models/types';
+import type { Floor, Point, Room, SurfaceKind } from '$lib/models/types';
 import { svgToPngDataUrl } from './candidateImage';
 import { getCatalogItem, getFurnitureSize } from './furnitureCatalog';
 import { resolveRoomGeometry } from './roomDetection';
@@ -43,6 +43,10 @@ const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Num
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 const ROOM_PALETTE = ['#eef1f5', '#f4f1ea', '#e8f0e9', '#fdf0e6', '#ece8f5', '#e6f0f5'];
+const SURFACE_COLORS: Record<SurfaceKind, string> = {
+  road: '#4b5563', driveway: '#9ca3af', path: '#d6c9a8', parking: '#6b7280',
+  garden: '#7fb069', lawn: '#7fb069', patio: '#d9c7a7', courtyard: '#c4b299',
+};
 const DOOR_COLOR = '#5365aa'; // same accent as candidateImage door openings
 const WINDOW_COLOR = '#1889a8'; // same accent as candidateImage windows
 const HIGHLIGHT_COLOR = '#d97706'; // same highlight as candidateImage
@@ -90,6 +94,7 @@ export function sceneBounds(floor: Floor): SceneBounds {
   const doors = asArray<Floor['doors'][number]>(floor?.doors);
   const windows = asArray<Floor['windows'][number]>(floor?.windows);
   const furniture = asArray<Floor['furniture'][number]>(floor?.furniture);
+  const surfaces = asArray<NonNullable<Floor['surfaces']>[number]>(floor?.surfaces);
 
   const points: Point[] = [];
   const push = (p: Point | undefined) => {
@@ -127,6 +132,9 @@ export function sceneBounds(floor: Floor): SceneBounds {
     if (item?.position && isFiniteNumber(item.position.x) && isFiniteNumber(item.position.y)) {
       for (const corner of furnitureCorners(item)) push(corner);
     }
+  }
+  for (const surface of surfaces) {
+    for (const p of asArray<Point>(surface?.polygon)) push(p);
   }
 
   if (points.length === 0) {
@@ -188,6 +196,7 @@ export function floorToSvg(floor: Floor, options: FloorSvgOptions = {}): string 
   const doors = asArray<Floor['doors'][number]>(floor?.doors);
   const windows = asArray<Floor['windows'][number]>(floor?.windows);
   const furniture = asArray<Floor['furniture'][number]>(floor?.furniture);
+  const surfaces = asArray<NonNullable<Floor['surfaces']>[number]>(floor?.surfaces);
 
   const bounds = sceneBounds(floor);
   const minDim = Math.max(0, Math.min(bounds.widthCm, bounds.depthCm));
@@ -217,6 +226,28 @@ export function floorToSvg(floor: Floor, options: FloorSvgOptions = {}): string 
   lines.push(
     `<text x="${fmt(bounds.minX)}" y="${fmt(viewY + titleSize * 1.4)}" font-family="sans-serif" font-size="${fmt(titleSize)}" font-weight="600" fill="#1f2937">${escapeXml(titleText)}</text>`,
   );
+
+  // --- Exterior surfaces (first, under rooms and walls) -----------------
+  for (const surface of surfaces) {
+    const polygon = asArray<Point>(surface?.polygon).filter(
+      (p) => p && isFiniteNumber(p.x) && isFiniteNumber(p.y),
+    );
+    if (polygon.length < 3) continue;
+    const fillRaw =
+      typeof surface.color === 'string' && surface.color
+        ? surface.color
+        : (SURFACE_COLORS[surface.kind as SurfaceKind] ?? '#9ca3af');
+    const points = polygon.map((p) => `${fmt(p.x)},${fmt(p.y)}`).join(' ');
+    lines.push(
+      `<polygon data-surface-id="${escapeXml(String(surface.id ?? ''))}" data-surface-kind="${escapeXml(String(surface.kind ?? ''))}" points="${points}" fill="${escapeXml(fillRaw)}" fill-opacity="0.85" stroke="#1f2937" stroke-width="3"/>`,
+    );
+    if (showLabels && typeof surface.name === 'string' && surface.name) {
+      const c = centroidOf(polygon);
+      lines.push(
+        `<text data-surface-label="${escapeXml(String(surface.id ?? ''))}" x="${fmt(c.x)}" y="${fmt(c.y)}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="${fmt(Math.max(10, labelSize * 0.6))}" fill="#111827">${escapeXml(surface.name)}</text>`,
+      );
+    }
+  }
 
   // --- Room fills -------------------------------------------------------
   // Preferred source: resolveRoomGeometry faces (real traced polygons, with

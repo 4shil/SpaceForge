@@ -2,7 +2,34 @@ import type { AiSessionConfig } from './session';
 
 export interface ChatMessage { role: 'system' | 'user' | 'assistant' | 'tool'; content: unknown; tool_call_id?: string; tool_calls?: unknown[] }
 export interface ProviderToolCall { id: string; name: string; arguments: string }
-export type CompletionChunk = { type: 'delta'; text: string } | { type: 'tool_delta'; index: number; id?: string; name?: string; arguments?: string } | { type: 'usage'; inputTokens: number; outputTokens: number } | { type: 'done'; finishReason: string | null };
+export type CompletionChunk = { type: 'delta'; text: string } | { type: 'tool_delta'; index: number; id?: string; name?: string; arguments?: string } | { type: 'usage'; inputTokens: number; outputTokens: number; reasoningTokens?: number } | { type: 'done'; finishReason: string | null };
+export interface ExtractedUsage { inputTokens: number; outputTokens: number; reasoningTokens?: number }
+
+/**
+ * Extract token usage from one streamed chunk ({usage:{...}}) or a bare usage object.
+ * Values are PER-REQUEST cumulative snapshots, not per-chunk deltas: consumers must
+ * replace (not add to) their running total for that request when a snapshot arrives.
+ * reasoningTokens comes from completion_tokens_details.reasoning_tokens, falling back
+ * to a top-level reasoning_tokens, and is omitted unless a finite non-negative number.
+ */
+export function extractUsage(parsed: unknown): ExtractedUsage | null {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  const record = parsed as Record<string, unknown>;
+  const usageCandidate = record.usage;
+  const usage = (typeof usageCandidate === 'object' && usageCandidate !== null && !Array.isArray(usageCandidate) ? usageCandidate : record) as Record<string, unknown>;
+  const prompt = usage.prompt_tokens;
+  const completion = usage.completion_tokens;
+  if (typeof prompt !== 'number' || !Number.isFinite(prompt) || prompt < 0 || typeof completion !== 'number' || !Number.isFinite(completion) || completion < 0) return null;
+  const details = usage.completion_tokens_details;
+  const detailsRecord = typeof details === 'object' && details !== null && !Array.isArray(details) ? details as Record<string, unknown> : null;
+  const reasoning = [detailsRecord?.reasoning_tokens, usage.reasoning_tokens].find((value): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0);
+  return { inputTokens: prompt, outputTokens: completion, ...(reasoning !== undefined ? { reasoningTokens: reasoning } : {}) };
+}
+
+/** True when (inputTokens, outputTokens) differs from the last yielded snapshot in the same stream. */
+export function isNewUsage(prev: ExtractedUsage | null | undefined, next: ExtractedUsage): boolean {
+  return !prev || prev.inputTokens !== next.inputTokens || prev.outputTokens !== next.outputTokens;
+}
 export interface ProviderCapabilities { text: boolean; structuredJson: boolean | 'model-dependent'; functionCalling: boolean | 'model-dependent'; multimodal: boolean | 'model-dependent'; streaming: boolean; usageReporting: boolean | 'model-dependent'; cancellation: boolean }
 export interface AiProvider { id: string; capabilities: ProviderCapabilities; stream: (config: AiSessionConfig, messages: ChatMessage[], tools: unknown[], signal: AbortSignal) => AsyncGenerator<CompletionChunk> }
 
@@ -41,6 +68,10 @@ async function* openAiCompatibleStream(config: AiSessionConfig, messages: ChatMe
             messages,
             max_tokens: config.maxOutputTokens,
             stream: true,
+            // reasoning_effort only for subq (native provider, or a subq-named model via a
+            // proxy): a proxy may ignore it (model metadata reports reasoning/thinking-effort
+            // unsupported, so no latency saving is guaranteed), and a strict non-subq endpoint
+            // could 400 on the unknown param — hence never send it elsewhere.
             ...((config.provider === 'subq' || config.model.toLowerCase().includes('subq')) ? { reasoning_effort: 'low' } : {}),
             ...(config.provider === 'openai' || config.provider === 'openrouter' ? { stream_options: { include_usage: true } } : {}),
             ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
@@ -74,6 +105,7 @@ async function* openAiCompatibleStream(config: AiSessionConfig, messages: ChatMe
     let buffer = '';
     const calls = new Map<number, { id: string; name: string; arguments: string }>();
     let finishReason: string | null = null;
+    let lastUsage: ExtractedUsage | null = null;
     try {
       while (true) {
         const { value, done } = await reader.read();
@@ -85,11 +117,19 @@ async function* openAiCompatibleStream(config: AiSessionConfig, messages: ChatMe
           if (!data || data === '[DONE]') continue;
           let parsed: any;
           try { parsed = JSON.parse(data); } catch { continue; }
-          const usage = parsed.usage;
-          if (usage && Number.isFinite(usage.prompt_tokens) && Number.isFinite(usage.completion_tokens)) yield { type: 'usage', inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens };
+          // Yield usage only when the (prompt, completion) pair changes: proxies may repeat
+          // the final cumulative snapshot in several chunks, which must not be re-yielded
+          // (consumers replace per-request totals with the latest snapshot, never sum chunks).
+          const usage = extractUsage(parsed);
+          if (usage && isNewUsage(lastUsage, usage)) {
+            lastUsage = usage;
+            yield { type: 'usage', inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, ...(usage.reasoningTokens !== undefined ? { reasoningTokens: usage.reasoningTokens } : {}) };
+          }
           const choice = parsed.choices?.[0];
           if (!choice) continue;
           const delta = choice.delta ?? {};
+          // delta.reasoning (streamed by some proxies) is not assistant content: intentionally
+          // not yielded as text; it surfaces only via reasoningTokens in usage snapshots.
           if (typeof delta.content === 'string' && delta.content) yield { type: 'delta', text: delta.content };
           for (const item of delta.tool_calls ?? []) {
             const call = calls.get(item.index) ?? { id: '', name: '', arguments: '' };

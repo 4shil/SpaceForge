@@ -1,4 +1,5 @@
 import type { Project, DetailKind } from '$lib/models/types';
+import { SURFACE_KINDS } from '$lib/models/types';
 import { validateItemDetails, validateRetainedDetailState } from './itemDetails';
 import { refreshLegacyFurnitureCategories } from './legacyFurnitureCategories';
 import { validateCustomModelDefinitions } from './customModelDefinitions';
@@ -177,6 +178,12 @@ export function readProject(value: unknown): Project {
     });
     elements('groups', (item, path) => { ids(item.elementIds, `${path}.elementIds`); });
     // Avoid adding optional attachment arrays to otherwise unchanged current files.
+    if (floor.surfaces !== undefined) elements('surfaces', (item, path) => {
+      choice(item.kind, [...SURFACE_KINDS], `${path}.kind`);
+      if (!Array.isArray(item.polygon) || item.polygon.length < 3) fail(`${path}.polygon`, 'must be an array of at least 3 points');
+      for (const [pi, pt] of item.polygon.entries()) point(pt, `${path}.polygon[${pi}]`);
+      strings(item, ['name', 'color'], path);
+    });
     if (floor.entourage !== undefined) elements('entourage', (item, path) => {
       text(item.defId, `${path}.defId`, true); positioned(item, path); positive(item.width, `${path}.width`);
       if (item.opacity !== undefined) number(item.opacity, `${path}.opacity`, 0, 1);
