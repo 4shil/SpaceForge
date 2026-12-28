@@ -1,366 +1,339 @@
-# SpaceForge
+# Pascal Editor — open-source 3D architecture software for AECO
 
-SpaceForge is an AI-native architectural design studio built on the editable 2D/3D OpenPlan3D
-floor-plan editor. The original editor remains intact and usable. The assistant can understand
-requirements and answer questions from the current project; a bounded deterministic generator
-proposes validated native single-floor residential layouts for review and one-step acceptance.
-Generated candidates can be inspected using an actual geometry preview and an optional
-vision-capable provider. Candidate-only corrections remain constrained by deterministic validation
-and explainable scoring.
+Create and edit 3D building models in your browser, run Pascal locally with its CLI, or connect
+AI agents through the Model Context Protocol (MCP).
 
-**Upstream:** [OpenPlan3D](https://github.com/laanlabs/openPlan3D), licensed under MIT.
-SpaceForge retains the upstream license, project format compatibility and attribution.
+Pascal Editor is a local-first, MIT-licensed building editor for architecture, engineering,
+construction, and operations (AECO) work. Model sites, buildings, levels, walls, slabs, roofs,
+openings, rooms, and furniture; bring 3D scans in as reference layers for scan-to-BIM workflows
+and model editable building elements over them; and let an agent read, edit, validate, and save
+the same scenes. Built with React Three Fiber and WebGPU.
 
-## Run locally
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![npm @pascal-app/core](https://img.shields.io/npm/v/@pascal-app/core?label=%40pascal-app%2Fcore)](https://www.npmjs.com/package/@pascal-app/core)
+[![npm @pascal-app/viewer](https://img.shields.io/npm/v/@pascal-app/viewer?label=%40pascal-app%2Fviewer)](https://www.npmjs.com/package/@pascal-app/viewer)
+[![npm @pascal-app/cli](https://img.shields.io/npm/v/@pascal-app/cli?label=%40pascal-app%2Fcli)](https://www.npmjs.com/package/@pascal-app/cli)
+[![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/XRKsDcpqgS)
+[![X (Twitter)](https://img.shields.io/badge/follow-%40pascal-black?logo=x&logoColor=white)](https://x.com/pascal)
 
-Use Node 24 as declared in `.nvmrc`, then run `npm ci`, `npm run dev`, `npm run check`,
-`npm test`, and `NODE_ENV=production npm run build`.
+https://github.com/user-attachments/assets/063c0891-9ae5-4173-bd08-a101d9c3352b
 
-## SpaceForge generation
+## Start here
 
-Save a single-floor residential brief in the project, open the SpaceForge workspace, and choose
-**Generate**. The local solver produces up to three actual 2D geometry candidates without an AI
-provider request. Review assumptions and hard checks, then apply or discard. Applied designs become
-native editable walls, detected rooms, doors and windows; normal 2D/3D editing, undo/redo, save and
-export remain available. The brief's rectangular plot dimensions are treated as a usable envelope
-without setbacks. Designs are conceptual and are not construction-certified.
+- **Run the editor locally** — `npx @pascal-app/cli editor`. See [Run the editor locally](#run-the-editor-locally).
+- **Self-host it** — one container with SQLite storage. See [Self-host it](#self-host-it).
+- **Embed the packages** — use the viewer or full editor in your React app. See [Use the published packages](#use-the-published-packages).
+- **Connect an AI agent** — Claude Code, Cursor, Codex, or any MCP client. See [Connect an AI agent (MCP)](#connect-an-ai-agent-mcp).
 
----
+## Connect an AI agent (MCP)
 
-## OpenPlan3D upstream editor
+MCP is an open protocol that lets AI assistants call tools in other applications; Pascal's MCP
+server gives an agent tools to inspect, edit, validate, and save building scenes.
 
-**Free Open Source 2D/3D Floor Plan Editor**
+Choose where the projects live:
 
-Design floor plans in an intuitive 2D editor, then instantly preview them in a fully navigable 3D view — all in your browser. No account required, no server dependency; your projects stay on your device.
+- **Local (no account)** — the Pascal CLI runs an MCP service on your machine. Agents connect
+  with `pascal mcp connect`, projects stay in `~/.pascal/data/pascal.db`, and nothing is uploaded.
+  No Pascal account or API key is needed.
+- **Hosted workspace** — `https://editor.pascal.app/api/mcp` works in your Pascal account or
+  organization and needs that account's authorization. How a client authenticates depends on the
+  client: the Cursor plugin uses browser sign-in, while Claude Code, Codex, and other clients send
+  an API key created in [Pascal Settings](https://editor.pascal.app/settings). Some hosted
+  operations, such as Architect runs, consume Pascal credits.
 
-**🌐 Try it live: [app.openplan3d.com](https://app.openplan3d.com/)**
-
-Maintainers: see [NEXT.md](NEXT.md) for the current backlog, verified baseline,
-iPhone release gates and Firebase cost constraints. The [capability reference](FEATURES.md)
-links implementation scope to regression coverage and records known limits.
-
-**User guide:** [docs/user-guide.md](docs/user-guide.md) walks through every menu,
-tool, export and import as the hosted editor shows them. **For AI agents:** the
-[plan-authoring skill](docs/skills/openplan3d-plan-authoring/SKILL.md) describes both
-accepted file formats so an assistant can write or edit a plan you open with Import JSON.
-
-<p align="center">
-  <img src="docs/assets/screenshots/plan1_2d.jpg" alt="2D Floor Plan View" width="48%">
-  <img src="docs/assets/screenshots/plan1_3d.jpg" alt="3D Floor Plan View" width="48%">
-</p>
-<p align="center">
-  <img src="docs/assets/screenshots/plan4_2d.jpg" alt="Detailed 2D Plan" width="48%">
-  <img src="docs/assets/screenshots/plan4_3d.jpg" alt="Detailed 3D View" width="48%">
-</p>
-
----
-
-## ✨ Features
-
-### 🏗️ Drawing Tools
-- **Walls** — Click-to-place with automatic snapping and angle constraints
-- **Doors & Windows** — Multiple styles (single, double, sliding, pocket, bi-fold, french doors; casement, bay, picture windows)
-- **Stairs** — Straight, L-shaped, U-shaped and spiral, with a settable height and a flip for left- or right-turning stairs
-- **Rooms** — Auto-detected from walls with customizable labels and colors
-
-### 🛋️ Furniture Library
-- **Categorized catalog** for living room, bedroom, kitchen, bathroom, dining, office, outdoor, and more — see the [catalog source](src/lib/utils/furnitureCatalog.ts) for the current inventory
-- Drag-and-drop placement with rotation, resizing, and snapping
-- Full **3D models** rendered in the 3D view
-
-### 🏠 3D View
-- **Real-time 3D preview** — Toggle with `Tab`
-- **Edit in 3D** — Select walls, openings, rooms and objects; move, turn and raise furniture with handles
-- **Walkthrough mode** — First-person navigation through your floor plan
-- **Material editor** — Apply textures to walls, floors, and ceilings (wood, tile, marble, carpet, concrete, brick, and more)
-- **Lighting** — Ambient and directional lighting with adjustable intensity
-
-### 📐 Pro Tools
-- **Snap to grid** with configurable grid size
-- **Smart guides** and alignment helpers
-- **Multi-select** with box selection and alignment tools (align left, center, right, top, middle, bottom; distribute evenly)
-- **Layers** — Organize elements across multiple layers with visibility toggles
-- **Annotations** — Text labels with customizable font size and color
-- **Room presets** — Quickly apply standard room dimensions
-- **Undo/Redo** — Full history with grouped operations
-- **Version history** — Auto-saved snapshots you can restore
-
-### 📤 Export
-- **SVG** — Scalable vector graphics
-- **DXF** — AutoCAD-compatible format
-- **PDF** — Print-ready output with title block
-- **PNG** — High-resolution raster image
-- **JSON** — Project data for backup and transfer
-- **Project package ZIP** — Edited plans and supported attachments for exchange with the native companion; see the [format and limits](docs/project-package-v1.md)
-- **Interchange JSON** — For OpenKitchen3D, OpenLandscape3D, OpenCatio3D and the iPhone app: the family's prepared RoomPlan JSON, saved as `<Project-Name>-openplan3d.json` by **Download interchange JSON**; see the [handoff format](docs/handoff-format-v1.md)
-- **Open in OpenLandscape3D / OpenKitchen3D / OpenCatio3D** — Opens the other planner in a new tab with the whole plan in the link; nothing is uploaded. A plan too large for a link downloads the interchange JSON instead
-
-### 📥 Import
-- **JSON** — Restore saved projects
-- **Apple RoomPlan** — Import room scans from iOS devices as a new project, or **Add to this plan** to stitch several scans into one floor plan
-- **Sibling planner files and handoffs** — OpenKitchen3D, OpenLandscape3D and OpenCatio3D exports open with **Import JSON**, and the **Open in OpenPlan3D** buttons of OpenLandscape3D, OpenCatio3D and the OpenKitchen3D iPhone app open here directly; their cabinets, plants and structures are kept for the trip back
-- **Project package ZIP** — Import edited native plans and supported attachments, with retained data governed by the [package contract](docs/project-package-v1.md)
-- **Clipboard images** — Paste reference images directly onto the canvas
-
-### 🔗 Works with
-- **[OpenLandscape3D](https://openlandscape3d.com)** — gardens planned around the house footprint
-- **[OpenKitchen3D](https://openkitchen3d.com)** — kitchen and cabinet planning inside a room
-- **[OpenCatio3D](https://opencatio3d.com)** — catios designed against the house walls
-
-Three free web planners from the same makers. They read and write the prepared RoomPlan JSON described in [docs/handoff-format-v1.md](docs/handoff-format-v1.md) (their own docs call it "OpenPlan3D JSON"), so a plan moves between the editors through the Export menu, a file, or the **Open in OpenPlan3D** action in OpenLandscape3D, OpenCatio3D and the OpenKitchen3D iPhone app.
-
----
-
-## 📱 Companion iOS App
-
-Scan a room with your iPhone and get an editable floor plan in seconds. The OpenPlan3D iOS app uses LiDAR (with an AR fallback for non-LiDAR devices) to build walls, doors, and windows as you walk, calculates room areas automatically, and shows the result in 2D and 3D — then hands the plan off to the web editor with one tap (see [iOS capture handoff](#-ios-capture-handoff)).
-
-<p align="center">
-  <img src="docs/assets/screenshots/ios_home.png" alt="iOS app — scan a room, get a floor plan" width="24%">
-  <img src="docs/assets/screenshots/ios_editor.png" alt="iOS app — edit walls, doors, and windows" width="24%">
-  <img src="docs/assets/screenshots/ios_plan.png" alt="iOS app — room areas calculated" width="24%">
-  <img src="docs/assets/screenshots/ios_3d.png" alt="iOS app — 3D view of the scanned space" width="24%">
-</p>
-
----
-
-## 🚀 Getting Started
-
-The easiest way to try openplan3d is the hosted version at **[app.openplan3d.com](https://app.openplan3d.com/)** — no install needed.
-
-To run it locally, use Node.js 24 (see `.nvmrc`) and npm:
+The local commands below need the `pascal` command on your `PATH` (Node.js 22.23.4+ on 22.x,
+24.22.1+ on 24.x, or 26.12.1+):
 
 ```bash
-# Clone the repository
-git clone https://github.com/laanlabs/openPlan3D.git
-cd openPlan3D
-
-# Install dependencies
-npm ci
-
-# Start the development server
-npm run dev
+npm install --global @pascal-app/cli
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+> [!IMPORTANT]
+> Use one active agent client per local CLI service. The standalone local HTTP runtime shares
+> active scene state between clients; use separate `PASCAL_HOME` directories and service
+> processes when independent concurrent work is required. The hosted endpoint uses a separate
+> session-isolated bridge.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for fixture-based reports, focused checks
-and pull requests. Maintainers can use the [release checklist](docs/release-checklist.md).
+### Claude Code
 
-### Development Checks
+Register the local server (this runs `claude mcp add --scope user pascal -- pascal mcp connect`):
 
 ```bash
-npm test
-npm run check
-npm run build
-npx playwright install --with-deps chromium firefox webkit
-npm run test:browser
+pascal mcp setup claude
 ```
 
-GitHub Actions runs these checks for pull requests and pushes to `main`.
-The regression suite covers local storage failures, autosave status, room metadata
-and exports, and keyboard tools. Use `npm run test:watch` while working on a fix.
-Production-browser CI runs the same regression suite in Chromium, Firefox and
-WebKit, covering import/edit/undo/save/reload/export, damaged-file recovery,
-iPhone project packages, photos, catalog loading, 3D and cold/warm asset transfers.
-Each engine runs in a separate job against the same production build, on Node
-servers the job starts itself. The one every spec uses has analytics and cloud
-uploads disabled; a second one has production's settings, so one spec can check
-that the built server reads its environment. The final `check` job
-requires the build, every browser job and the rendering benchmark assertions to pass. Engine-specific failure
-screenshots/traces and HTML reports are retained for seven days; the shared build
-expires after one day. To run one engine, use
-`npm run test:browser -- --project=firefox` (or `chromium` / `webkit`).
-Firefox's Linux CI job uses a virtual display and software OpenGL for real 3D
-rendering (`xvfb-run -a npm run test:browser -- --project=firefox --headed`).
-Linux WebKit is engine coverage, not a substitute for shipping Safari or physical
-iPhone/iPad checks. Drawing, touch gestures and native share sheets still need
-separate interactive/device checks.
+Or install the plugin, which bundles the skills, the local `pascal` server, and a hosted
+`pascal-hosted` server that signs in through Pascal's browser OAuth flow from `/mcp`, with no
+API key (leave it unauthenticated to stay local-only):
 
-Furnished-home benchmarks run in two Chromium profile jobs against that same build.
-`npm run benchmark:fixtures` generates three importable local projects;
-`npm run benchmark:viewer` measures desktop and DPR-2 phone viewports and writes
-JSON metrics to `benchmark-results`. CI retains these artifacts for three days.
-Timings on shared software-rendered runners are informational; allocation,
-resource-release and local-only request checks are enforced. See
-[the benchmark method and limits](docs/reviews/2026-09-07-rendering-benchmarks.md).
+```text
+/plugin marketplace add pascalorg/editor
+/plugin install pascal-agent-skills@pascal
+```
 
-### Production Build
+Use one or the other. Claude Code 2.1.258 loads both the user-scoped `pascal` server created by
+`pascal mcp setup claude` and the plugin-provided server. Remove the manual entry
+before reloading or restarting Claude Code so only the plugin owns the connection lifecycle:
 
 ```bash
-npm run build
-npm run preview
+claude mcp remove --scope user pascal
 ```
 
+Use `/mcp` to remove or disable any project- or local-scoped Pascal connection too. Leaving both
+connections active violates the one-active-agent-client-per-local-service requirement.
+
+### Cursor
+
+Install [Pascal from the Cursor marketplace](https://cursor.com/marketplace/pascal). It adds the
+skills, a local `pascal` server launched through `npx` (no global install needed), and a hosted
+`pascal-hosted` server. For hosted work, open **Customize → MCPs** and choose **Authenticate**
+beside `pascal-hosted`; Pascal opens in your browser to sign in and choose a workspace. No API
+key is needed. Leave `pascal-hosted` disconnected for local-only work.
+
+Without the plugin, add the servers you want to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "pascal": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["--yes", "--package=@pascal-app/cli", "pascal", "mcp", "connect"]
+    },
+    "pascal-hosted": {
+      "type": "http",
+      "url": "https://editor.pascal.app/api/mcp",
+      "auth": {
+        "CLIENT_ID": "pascal-cursor",
+        "scopes": ["openid", "profile", "offline_access", "scene:read", "scene:write", "architect:run"]
+      }
+    }
+  }
+}
+```
+
+The plugin's own configuration is [`.cursor-plugin/mcp.json`](.cursor-plugin/mcp.json).
+
+### Codex
+
+Register the local server (this runs `codex mcp add pascal -- pascal mcp connect`):
+
+```bash
+pascal mcp setup codex
+```
+
+Or install the plugin, which adds the skills and the same local server. Pascal's hosted OAuth
+sign-in does not accept the Codex client, so the plugin does not add the hosted server:
+
+```bash
+codex plugin marketplace add pascalorg/editor
+codex plugin add pascal-agent-skills@pascal
+```
+
+For a hosted workspace, register the endpoint with an API key held in an environment variable
+(Codex stores the variable name, not the key):
+
+```bash
+codex mcp add pascal-hosted \
+  --url https://editor.pascal.app/api/mcp \
+  --bearer-token-env-var PASCAL_API_KEY
+```
+
+### Other MCP clients
+
+Print the generic configuration with `pascal mcp config`:
+
+```json
+{
+  "mcpServers": {
+    "pascal": {
+      "command": "pascal",
+      "args": ["mcp", "connect"]
+    }
+  }
+}
+```
+
+The connector discovers the local service's port and private token itself. Check it with
+`pascal mcp status` or `pascal doctor`. For hosted access, point a Streamable HTTP client at
+`https://editor.pascal.app/api/mcp` with an `Authorization: Bearer <api key>` header.
+
+### Agent skills
+
+[![Install with skills](https://skills.sh/b/pascalorg/editor)](https://skills.sh/pascalorg/editor)
+
+The plugins above include Pascal's public agent workflows. To install only the skills with
+[skills.sh](https://skills.sh):
+
+```bash
+npx skills add pascalorg/editor \
+  --skill pascal-3d \
+  --skill architect
+```
+
+[`pascal-3d`](skills/pascal-3d/SKILL.md) covers safe local or hosted MCP setup and verified scene
+work. [`architect`](skills/architect/SKILL.md) drives Pascal's AI building designer for generative
+floor plans and spatial designs. OpenClaw installation becomes available after the skills are published under Pascal's ClawHub publisher.
+
+### More on agents
+
+- [MCP documentation](https://editor.pascal.app/docs/developers/mcp) and [local editor documentation](https://editor.pascal.app/docs/developers/local-editor)
+- [llms.txt](https://editor.pascal.app/llms.txt) — documentation index for language models
+- [skills/README.md](skills/README.md) — every plugin channel, per-host setup, and validation
+- [`server.json`](server.json) — the `app.pascal/editor` manifest, published on the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/app.pascal%2Feditor/versions/latest)
+
+## Run the editor locally
+
+Create a persistent local Pascal installation without cloning this repository:
+
+```bash
+npx @pascal-app/cli editor
+```
+
+The CLI starts the editor and an authenticated MCP service in the background, selects
+collision-free loopback ports, and keeps projects in `~/.pascal/data/pascal.db`. The web editor
+runtime is downloaded once per version on the first command that starts the editor and verified
+against a digest published inside the package; `pascal mcp connect` needs no download. See
+[Run Pascal locally](https://editor.pascal.app/docs/developers/local-editor) for pnpm/Bun
+commands, project management, updates, offline installs, storage paths, and troubleshooting.
+
+## Self-host it
+
+The editor ships as one container, `ghcr.io/pascalorg/pascal-editor`, tagged with the same
+version as the npm packages (`latest` follows stable releases). Projects live in SQLite under
+`/data`; one admin password protects the instance; `PASCAL_PUBLIC_URL` is read at runtime, so the
+same image serves any domain.
+
+```bash
+docker run -d -p 3000:3000 -v pascal-data:/data \
+  -e PASCAL_ADMIN_PASSWORD=change-me \
+  -e PASCAL_PUBLIC_URL=https://pascal.example.com \
+  ghcr.io/pascalorg/pascal-editor:latest
+```
+
+See [SETUP.md, "Self-hosting"](SETUP.md#self-hosting) for the compose file, the variables, agent
+access and public embeds.
+
+To have the container hosted and managed for you, deploy it on Elestio:
+
+<a href="https://dash.elest.io/deploy?soft=Pascal&id=595"><img src="https://elest.io/images/logos/deploy-to-elestio-btn.svg" alt="Deploy on Elestio" height="32"></a>
+
+## Use the published packages
+
+Install the full built-in viewer set, then load the built-in plugin once before mounting
+`<Viewer>`:
+
+```bash
+npm install @pascal-app/core @pascal-app/viewer @pascal-app/editor @pascal-app/nodes
+```
+
+```typescript
+import { loadPlugin } from '@pascal-app/core'
+import { builtinPlugin } from '@pascal-app/nodes'
+
+await loadPlugin(builtinPlugin)
+```
+
+See the [`@pascal-app/viewer` quick start](packages/viewer/README.md#usage) for a React example,
+and [`@pascal-app/editor`](packages/editor/README.md) to embed the full editor. Capture sessions
+ship as the optional `@pascal-app/core/capture` and `@pascal-app/viewer/capture` subpaths.
+[`@pascal-app/ifc-converter`](packages/ifc-converter/README.md) converts IFC files into Pascal
+scene graphs.
+
+## Develop from source
+
+Run from the repository root so the package watchers hot-reload changes in `packages/*`:
+
+```bash
+bun install
+bun dev   # builds the packages, watches them, and serves the editor at http://localhost:3002
+```
+
+Build everything with `turbo build`, or one package with `turbo build --filter=@pascal-app/core`.
+See [SETUP.md](SETUP.md) for prerequisites and environment variables,
+[docs/architecture.md](docs/architecture.md) for how the packages fit together, and
+[docs/releasing.md](docs/releasing.md) for npm, container, and MCP Registry publishing.
+
+### Build a plugin
+
+A plugin ships node kinds (schema, 3D/2D rendering, placement tools, inspector parametrics) and
+left-rail panels through the same `Plugin` manifest the built-ins use. Start with the
+[plugin guide](https://editor.pascal.app/docs/developers/plugins) and the worked example
+[`pascalorg/plugin-trees`](https://github.com/pascalorg/plugin-trees).
+
+## A first look at Pascal Next
+
+[Explore the live demo](https://editor.pascal.app/next) — a real home reconstructed
+in detail, from its rooms and finishes to the structure and systems behind the walls.
+This hosted preview explores the direction of the next Pascal editor; the experience
+shown here is not yet part of the open-source editor release.
+
+| Exploded view — see how the home fits together | Cut view — slice through the building |
+| --- | --- |
+| [![Roof lifted above the reconstructed home](docs/media/next-demo/exploded.gif)](https://editor.pascal.app/next) | [![A section cut reveals the roof framing and interior](docs/media/next-demo/cutview.gif)](https://editor.pascal.app/next) |
+| **X-ray — reveal the modeled systems** | **Walkthrough — step inside at eye level** |
+| [![Building systems isolated with the walls hidden](docs/media/next-demo/xray.gif)](https://editor.pascal.app/next) | [![Walking through the home toward the pool terrace](docs/media/next-demo/walkthrough.gif)](https://editor.pascal.app/next) |
+| **Interactions — open doors and explore** | **Environment — change the light and atmosphere** |
+| [![Interacting with doors in the reconstructed home](docs/media/next-demo/interactions.gif)](https://editor.pascal.app/next) | [![Changing the lighting around the reconstructed home](docs/media/next-demo/environment.gif)](https://editor.pascal.app/next) |
+
+We are exploring what this could make possible for facility management, home services,
+architecture, home building, and infrastructure.
+[Join the discussion on X](https://x.com/pascal/status/2102097655031558496)
+and tell us where you would use it.
+
+Making a video, tutorial, article, or social post about Pascal? You are welcome to use and edit
+this footage, including in monetized content, under [CC BY 4.0](docs/media/next-demo/LICENSE.md).
+Credit Pascal, link the license, and note your edits; no separate permission is needed.
+[Download the six original videos and see the creator guide](docs/media/next-demo/README.md).
+
+## FAQ
+
+**What is Pascal Editor?**
+An open-source 3D building editor for architecture, engineering, construction, and operations. It
+runs in the browser, locally through its CLI, or self-hosted, and exposes the same scenes to AI
+agents over MCP.
+
+**Is it free and open source?**
+Yes. The source code for the editor, packages, CLI, and MCP server in this repository is
+[MIT-licensed](LICENSE). Bundled 3D models, PBR textures, icons, fonts, HDRI, and sound effects
+under `apps/editor/public` are **not** covered by the code's MIT licence unless noted otherwise;
+see [ASSETS.md](ASSETS.md) for the licence, source, and commercial-use status of each asset group.
+Hosted services at editor.pascal.app are separate from the open-source release and have their own
+account terms.
+
+**Does it work offline?**
+The local CLI keeps projects on your machine, and its MCP service needs no network download.
+Starting the editor downloads its web runtime once per version; for a host without network
+access, pass `--runtime <directory-or-archive>`. See the
+[local editor documentation](https://editor.pascal.app/docs/developers/local-editor).
+
+**How do AI agents connect?**
+Through MCP. Local agents run `pascal mcp connect` with no account; hosted workspaces use
+`https://editor.pascal.app/api/mcp` with the client's sign-in or API key. See
+[Connect an AI agent (MCP)](#connect-an-ai-agent-mcp).
+
+**Does it support IFC?**
+IFC import is provided by [`@pascal-app/ifc-converter`](packages/ifc-converter/README.md), which
+converts IFC files into Pascal scene graphs. Sites, buildings, levels, walls, doors, windows,
+slabs, columns, and spaces become native Pascal nodes when their parameters can be recovered;
+other elements are kept as selectable imported meshes.
+
+## Contributing
+
+Bug fixes, features, docs and ideas are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md)
+for setup, code style and the PR flow.
+
+- New node kinds and sidebar panels ship as [plugins](https://editor.pascal.app/docs/developers/plugins) rather than edits to the built-ins
+- Questions and ideas go to [Discussions](https://github.com/pascalorg/editor/discussions); reproducible bugs go to [Issues](https://github.com/pascalorg/editor/issues)
+- Participation is covered by our [Code of Conduct](CODE_OF_CONDUCT.md)
+- Security problems go to [SECURITY.md](SECURITY.md), not a public issue
+
+## Contributors
+
+<a href="https://github.com/Aymericr"><img src="https://avatars.githubusercontent.com/u/4444492?v=4" width="60" height="60" alt="Aymeric Rabot" style="border-radius:50%"></a>
+<a href="https://github.com/wass08"><img src="https://avatars.githubusercontent.com/u/6551176?v=4" width="60" height="60" alt="Wassim Samad" style="border-radius:50%"></a>
+<a href="https://github.com/sudhir9297"><img src="https://avatars.githubusercontent.com/sudhir9297?v=4" width="60" height="60" alt="Sudhir" style="border-radius:50%"></a>
+
 ---
 
-## ⌨️ Keyboard Shortcuts
-
-| Shortcut | Action |
-|---|---|
-| `V` | Select tool |
-| `W` | Wall tool |
-| `D` | Door tool |
-| `T` | Text / annotation tool |
-| `H` | Pan (hand) mode |
-| `R` | Rotate selected furniture |
-| `Tab` | Toggle 2D / 3D view |
-| `Delete` / `Backspace` | Delete selected element(s) |
-| `Escape` | Deselect / cancel |
-| `Ctrl+Z` | Undo |
-| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
-| `Ctrl+C` / `Ctrl+V` | Copy / paste (onto the selected wall for doors and windows) |
-| `Ctrl+Shift+V` | Paste properties onto the selection |
-| `Ctrl+S` | Save project |
-
----
-
-## 🛠️ Tech Stack
-
-- **[SvelteKit](https://svelte.dev)** — Application framework
-- **[Three.js](https://threejs.org)** — 3D rendering engine
-- **[Tailwind CSS](https://tailwindcss.com)** — Styling
-- **[TypeScript](https://www.typescriptlang.org)** — Type safety
-- **[jsPDF](https://github.com/parallax/jsPDF)** — PDF generation
-- **[dxf-writer](https://github.com/nicholaschiasson/dxf-writer)** — DXF export
-- **[Firebase](https://firebase.google.com)** — Hosting, analytics and temporary iPhone handoffs; projects stay local
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Here's how to get started:
-
-1. **Fork** the repository
-2. **Create a branch** for your feature: `git checkout -b feature/my-feature`
-3. **Make your changes** and run `npm test`, `npm run check`, and `npm run build`
-4. **Submit a pull request** with a clear description of your changes
-
-Please keep PRs focused and include screenshots for UI changes.
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-<p align="center">
-  <b>Built with ❤️ for architects, designers, and anyone who needs a floor plan.</b>
-</p>
-
----
-
-## 📱 iOS capture handoff
-
-The companion iOS app can share an edited plan or [Apple RoomPlan](https://developer.apple.com/augmented-reality/roomplan/) scan with the web editor. Local **Export Editable Plan (JSON)** requires no cloud upload.
-
-1. The updated iOS app posts JSON to `/api/handoffs`, which validates it and reserves quota before creating `inbox/{CODE}.json` in `openplan3d.firebasestorage.app`. The code excludes I, O, 0 and 1. Unchanged plans reuse a valid link. Older distributed builds still upload directly to Storage during migration.
-2. The app shows a QR code / link of the form:
-
-   ```
-   https://app.openplan3d.com/editor?import=CODE
-   ```
-
-3. When the editor opens with an `import` query param, it downloads the JSON straight from Firebase Storage (no SDK needed):
-
-   ```
-   https://firebasestorage.googleapis.com/v0/b/openplan3d.firebasestorage.app/o/inbox%2F{CODE}.json?alt=media
-   ```
-
-   and imports it as a new project. Prepared iPhone exports preserve their angles by default; raw captures retain their scan-cleanup defaults. On success the `import` param is replaced with the new project's `id` so a refresh won't re-import.
-
-[`storage.rules`](storage.rules) allows public reads of a capture by its code and no public writes, so every capture passes the endpoint's admission limits. The endpoint enforces 1 MiB per capture, 1,000 reservations / 250 MiB per UTC day, and 10 reservations per minute. See [configuration, costs and the cutover record](docs/handoff-quotas.md). These limits are not a cap on Firebase spending.
-
-### Local agent bridge (dev server)
-
-Running `npm run dev`, a local agent or script can read and edit the project open in your editor tab — live, one Undo
-step per edit — through an MCP endpoint at `http://localhost:5173/agent-bridge/mcp`. Loopback only, never in
-production builds; optional mirroring of every save to a folder. See [docs/agent-bridge.md](docs/agent-bridge.md).
-
-### Assistant shares
-
-`POST /api/assistant-shares` accepts a whole project package for the assistant
-skills, keeps only the plan and referenced attachments for seven days, and returns
-a share code and secret. `POST /mcp` is a read-only Model Context Protocol server
-whose tools take that pair. Disabled until `ASSISTANT_SHARES_ENABLED` is `"true"`;
-see [docs/assistant-shares.md](docs/assistant-shares.md).
-
-### One-time setup (project owner)
-
-1. **Enable Storage** for the `openplan3d` project in the [Firebase console](https://console.firebase.google.com/project/openplan3d/storage) if it isn't already.
-2. **Deploy the rules:**
-
-   ```bash
-   firebase deploy --only storage
-   ```
-
-3. **Auto-delete stale captures** — set a lifecycle rule that makes objects under the `inbox/` prefix eligible for deletion at age 1 day (prefix-scoped lifecycle uses `matchesPrefix`; deletion is asynchronous). Save this as `lifecycle.json`:
-
-   ```json
-   {
-     "rule": [
-       {
-         "action": { "type": "Delete" },
-         "condition": { "age": 1, "matchesPrefix": ["inbox/"] }
-       }
-     ]
-   }
-   ```
-
-   Then apply it with either:
-
-   ```bash
-   gcloud storage buckets update gs://openplan3d.firebasestorage.app --lifecycle-file=lifecycle.json
-   # or
-   gsutil lifecycle set lifecycle.json gs://openplan3d.firebasestorage.app
-   ```
-
-   Review the bucket's soft-delete, versioning, and retention settings as well.
-   Deleted objects can remain billable during soft-delete retention; a one-day
-   lifecycle does not guarantee one day of billed storage. Consider disabling
-   recovery only for a bucket dedicated to reproducible temporary transfers,
-   after confirming originals remain safely stored on-device. See the
-   [live configuration audit and cost plan](docs/reviews/2026-09-05-firebase-cost-audit.md)
-   and [Cloud Storage soft-delete guidance](https://docs.cloud.google.com/storage/docs/soft-delete).
-
-4. **CORS** — the editor downloads captures from the browser, so the bucket must allow
-   cross-origin GETs (without this the import fails with a CORS error in the console).
-   Save this as `cors.json`:
-
-   ```json
-   [
-     {
-       "origin": [
-         "https://app.openplan3d.com",
-         "https://openplan3d--openplan3d.us-east4.hosted.app",
-         "http://localhost:5173"
-       ],
-       "method": ["GET"],
-       "responseHeader": ["Content-Type"],
-       "maxAgeSeconds": 3600
-     }
-   ]
-   ```
-
-   Then apply it (changes take a minute or two to propagate):
-
-   ```bash
-   gcloud storage buckets update gs://openplan3d.firebasestorage.app --cors-file=cors.json
-   ```
-
-### Local render lab (experimental)
-
-A separate `/render-lab` page tests Blender-prepared GLB scenes with Three.js
-interactive rendering and progressive GPU path tracing. It reads local files
-without uploading them. See [developer setup and limitations](docs/render-lab.md).
-
-### Layout analysis
-
-Generated alternatives can be compared using geometry-derived area, door-graph, zoning, exterior
-window and saved-preference metrics. Weights are adjustable and missing data is shown as unavailable.
-The Phase 3 bounded TypeScript row-grid generator remains the source of candidates; analysis does not
-modify the live project. Scores are design heuristics, not daylight simulation, building-code checks
-or construction certification. See [Phase 4 report](docs/reports/PHASE_4_REPORT.md) and the reproducible
-[30-brief benchmark fixture](evaluation/layout-optimization-benchmark-v1.json).
+<a href="https://trendshift.io/repositories/23831" target="_blank"><img src="https://trendshift.io/api/badge/repositories/23831" alt="pascalorg/editor | Trendshift" width="250" height="55"/></a>
