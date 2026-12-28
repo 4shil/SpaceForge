@@ -1,86 +1,131 @@
-# Contributing
+# Contributing to Pascal Editor
 
-Start with the [capability reference](FEATURES.md) and [current backlog](NEXT.md).
-This repository contains the web editor; native companion development and release
-requirements are tracked separately in NEXT.
+Thanks for your interest in contributing! We welcome all kinds of contributions — bug fixes, new features, documentation, and ideas.
 
-## Local setup
+## Getting started
 
-Use Node.js 24, as specified in [.nvmrc](.nvmrc), and npm:
+### Prerequisites
 
-```sh
-npm ci
-npm run dev
+- [Bun](https://bun.sh/) 1.4+
+- Node.js 22.23.4 or later on 22.x, 24.22.1 or later on 24.x, or 26.12.1 or later
+  (Node 23 and 25 are not supported)
+
+### Setup
+
+```bash
+git clone https://github.com/pascalorg/editor.git
+cd editor
+bun install
+bun dev
 ```
 
-The local editor does not require Firebase credentials or an account. Keep secrets,
-private scans and generated build/test artifacts out of commits. Prefer synthetic
-plans and images when reporting or testing a problem; remove personal information
-from screenshots and logs before sharing them.
+The editor will be running at **http://localhost:3002**. That's it!
 
-## Reproduce and fix a problem
+### Optional
 
-Describe the trigger, expected result and observed result. Include the commit or
-release, browser/OS, viewport and input method when relevant. Reduce the problem
-to a small importable JSON/package fixture or a short sequence from a new project.
-The [bug template](.github/ISSUE_TEMPLATE/bug_report.md) provides this structure.
+Copy `.env.example` to `.env` and add a Google Maps API key if you want address search functionality. The editor works fully without it.
 
-For geometry and data behavior, start with helpers such as
-[roomProject](tests/fixtures/project.ts) and the existing tests in `tests/`.
-For editor interactions, add a focused Playwright regression in `tests/browser/`
-that imports the fixture and checks the user-visible result. Cover save/reload,
-Undo/Redo or exported values when those are part of the reported failure. A test
-should distinguish the intended behavior from the defect, not just repeat the
-implementation. Include the fixture's origin and permission to redistribute it
-when it is not synthetic.
+## Making changes
 
-For package changes, read the [v1 contract](docs/project-package-v1.md). Preserve
-unsupported fields and attachments through round trips unless the format explicitly
-requires otherwise. For performance changes, record the workload, hardware,
-measurement method and before/after result; a phone viewport is not a physical
-phone benchmark.
+### Code style
 
-## Validation
+We use [Biome](https://biomejs.dev/) for linting and formatting. Before submitting a PR:
 
-Run focused tests while developing, for example:
-
-```sh
-npm test -- tests/rooms.test.ts
-npm run check
-npm run build
-npx playwright install --with-deps chromium firefox webkit
-npm run test:browser -- tests/browser/selection-clipboard.spec.ts --project=chromium
+```bash
+bun check        # Check for issues
+bun check:fix    # Auto-fix issues
+bun run ci       # Everything the CI quality job runs: lint, skills, types, tests, build
 ```
 
-Playwright uses the production `build/` and starts two servers of its own. Every
-spec uses the one on port 4188, with analytics and cloud uploads disabled. The one
-on port 4189 has production's settings (sharing on, against a bucket that does not
-exist; analytics not turned off) and is used only by
-`tests/browser/server-environment.spec.ts`, which refuses requests to other hosts.
-Rebuild after code changes before browser tests, and keep both ports free. Engine
-names are `chromium`, `firefox` and `webkit`. See
-[playwright.config.ts](playwright.config.ts) for current settings.
+`bun install` points git at `.githooks/`: the pre-commit hook runs Biome on staged files (and fixes what it can), and the pre-push hook lints and runs `check-types` and tests for the packages your branch changes. Skip once with `--no-verify`.
 
-SvelteKit's generated types live in `node_modules/$app`. `npm install <package>`,
-`npm uninstall` and `npm prune` delete that folder. `npm run check`, `npm test`,
-`npm run dev` and `npm run build` recreate it; before anything else that reads
-`tsconfig.json` (an editor, `npx vitest run <file>`), run `npx svelte-kit sync`.
+### Tests
 
-Before review, report the checks appropriate to the change and any failures,
-skips or untested environments. Documentation-only changes normally need link
-and diff checks rather than a repeated application suite. CI runs the broader
-unit/type/build, browser and benchmark checks in
-[ci.yml](.github/workflows/ci.yml); do not treat a focused local pass as that full
-result. Linux WebKit coverage does not replace Safari or physical iPhone/iPad QA.
+Run the whole suite from the repo root:
 
-## Pull requests
+```bash
+bun run test     # every package, via Turborepo
+```
 
-Explain the concrete problem and resulting behavior. Include a small before/after
-example or fixture, the validation results, and any compatibility or data
-preservation implications. Use the [PR template](.github/pull_request_template.md).
-Keep unrelated refactors out of the change. Update the capability reference or
-backlog when behavior or remaining work changes; do not label a feature shipped
-solely because a local test passed.
+Run one package while you work on it:
 
-Maintainers should use the [release checklist](docs/release-checklist.md) for
-release evidence and the existing deployment/cost gates.
+```bash
+bun --cwd packages/core run test
+```
+
+Use `bun run test`, not bare `bun test`. `test` is one of Bun's own
+subcommands, so `bun test` never reaches the package script — it runs Bun's
+collector over every file it can find, including compiled copies under `dist/`,
+and reports inflated counts. `bun run test` goes through Turborepo, which
+builds workspace dependencies first (several packages import theirs from
+`dist/`) and runs each package's own scoped test script.
+
+### User-visible text
+
+Every string a person reads in the editor (labels, tooltips, `aria-label`,
+`title`, placeholders, menus, dialogs, errors) goes through the i18n catalog:
+
+```tsx
+const i18n = usePascalI18n()
+<button title={i18n._({ id: 'app.editorNavbar.share', message: 'Share' })} />
+```
+
+`bun run i18n:check` (part of `bun run ci`) fails when a file gains a
+hardcoded user-visible literal. Run `bun run i18n:extract` after changing copy.
+Scene data, MCP/agent text and developer errors stay English. See
+[`i18n/README.md`](i18n/README.md) for catalogs, translation review, the
+migration codemod and the pseudo-locale screenshot audit.
+
+### Project structure
+
+| Package | What it does |
+|---------|-------------|
+| `packages/core` | Scene schema, state management, systems — no UI |
+| `packages/viewer` | 3D rendering with React Three Fiber |
+| `apps/editor` | The full editor app (Next.js) |
+
+A key rule: **`packages/viewer` must never import from `apps/editor`**. The viewer is a standalone component; editor-specific behavior is injected via props/children.
+
+### Building a plugin
+
+New node kinds and sidebar panels can ship as a plugin instead of editing the built-ins. Read [Create a plugin](https://editor.pascal.app/docs/developers/plugins) for the contract, and clone [`pascalorg/plugin-trees`](https://github.com/pascalorg/plugin-trees) as a worked example.
+
+## Submitting a PR
+
+1. **Fork the repo** and create a branch from `main`
+2. **Make your changes** and test locally with `bun dev`
+3. **Run `bun run ci`** to make sure linting, types, tests and the build pass
+4. **Open a PR** with a clear description of what changed and why
+5. **Link related issues** if applicable (e.g., "Fixes #42")
+
+### PR tips
+
+- Keep PRs focused — one feature or fix per PR
+- Include screenshots or recordings for visual changes
+- If you're unsure about an approach, open an issue or discussion first
+
+## Releases
+
+Maintainers release every `@pascal-app/*` package together from the **Release** workflow; contributors never bump versions in a PR. Two things a PR can change need a maintainer before the next release:
+
+- **A new package.** Add it to `PACKAGES` in `.github/workflows/release.yml`, then a maintainer publishes it to npm once by hand and adds its trusted publisher. Until then the workflow fails at its first step, before anything is published:
+
+  ```bash
+  cd packages/<pkg> && bun run build && npm publish --access public --tag latest --ignore-scripts
+  ```
+
+- **The release push.** The release commit and tags go to `main` with the `RELEASE_DEPLOY_KEY` deploy key, the one identity besides admins that the `main` ruleset lets through. Keep it in the ruleset's bypass list when the ruleset changes.
+
+[Releasing to npm](wiki/npm-release.md) has the trusted-publisher settings, key rotation and recovery steps.
+
+## Reporting bugs
+
+Use the [Bug Report](https://github.com/pascalorg/editor/issues/new?template=bug_report.yml) template. Include steps to reproduce — this helps us fix things faster.
+
+## Suggesting features
+
+Use the [Feature Request](https://github.com/pascalorg/editor/issues/new?template=feature_request.yml) template, or start a [Discussion](https://github.com/pascalorg/editor/discussions) if you want to brainstorm first.
+
+## Questions?
+
+Head to [Discussions](https://github.com/pascalorg/editor/discussions) — we're happy to help!

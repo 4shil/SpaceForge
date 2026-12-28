@@ -1,0 +1,14 @@
+.git
+node_modules
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+# Next copies `.env` and `.env.production` into the runtime this image ships.
+**/.env
+**/.env.*
+!.env.defaults
+!.env.example
+*.log
+*.tsbuildinfo
+**/*.tsbuildinfo

@@ -1,0 +1,17 @@
+<svg width="560" height="100" viewBox="0 0 560 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Spaceforge architectural prism mark -->
+  <path d="M46 6L84 28V43L46 21L8 43V28L46 6Z" fill="black"/>
+  <path d="M8 47L42 67V91L8 71V47Z" fill="black"/>
+  <path d="M84 47L50 67V91L84 71V47Z" fill="black" fill-opacity="0.62"/>
+  <path d="M46 31L71 45.5L46 60L21 45.5L46 31Z" fill="black"/>
+  <!-- Geometric Spaceforge wordmark -->
+  <text
+    x="108"
+    y="69"
+    fill="black"
+    font-family="Inter, Barlow, system-ui, -apple-system, 'Segoe UI', sans-serif"
+    font-size="62"
+    font-weight="700"
+    letter-spacing="-2"
+  >Spaceforge</text>
+</svg>

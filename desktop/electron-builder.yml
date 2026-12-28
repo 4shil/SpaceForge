@@ -1,0 +1,18 @@
+appId: app.spaceforge.desktop
+productName: Spaceforge
+directories:
+  output: dist
+files:
+  - main.js
+  - icon.png
+  - package.json
+afterPack: ./afterPack.js
+win:
+  icon: icon.ico
+  target:
+    - target: portable
+      arch:
+        - x64
+portable:
+  artifactName: Spaceforge-${version}-portable.exe
+asar: true
